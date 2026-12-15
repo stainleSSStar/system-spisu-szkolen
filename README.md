@@ -1,33 +1,109 @@
 # System Spisu Szkoleń
 
 Prosta aplikacja do prowadzenia **kart szkoleń pracowników** i **ocen skuteczności szkoleń zewnętrznych**.
-Działa na Twoim własnym komputerze, w przeglądarce internetowej. Nie potrzebuje internetu ani
-żadnych dodatkowych programów poza Pythonem.
+
+Program stawia się na **jednym komputerze — serwerze**, a wszyscy pracownicy korzystają z niego przez
+zwykłą przeglądarkę internetową. U siebie nic nie instalują — wystarczy, że znają adres.
 
 ---
 
-## Instalacja w 3 krokach
+## Wariant A — serwer centralny (Linux) — zalecany
 
-### 1. Zainstaluj Pythona (tylko raz, na każdym komputerze)
+Docelowy system to Linux. Poniższe kroki wykonujesz **jeden raz**, na serwerze.
 
-- **Windows:** wejdź na <https://www.python.org/downloads/>, pobierz instalator, uruchom go
-  i **zaznacz opcję „Add Python to PATH”**, a potem kliknij *Install Now*.
-- **macOS:** wejdź na <https://www.python.org/downloads/>, pobierz instalator i zainstaluj go
-  (klikaj „Dalej”, nic nie zmieniaj).
+### 1. Zainstaluj Pythona
 
-### 2. Pobierz program
+| System | Polecenie w terminalu |
+|---|---|
+| Ubuntu / Debian | `sudo apt update && sudo apt install -y python3 git` |
+| Fedora | `sudo dnf install -y python3 git` |
+| Arch | `sudo pacman -S python git` |
+| openSUSE | `sudo zypper install python3 git` |
 
-1. Na stronie tego projektu kliknij zielony przycisk **Code**, a potem **Download ZIP**.
-2. Rozpakuj pobrany plik (kliknij prawym przyciskiem → *Wyodrębnij wszystko* / *Rozpakuj*).
-3. Przenieś rozpakowany folder tam, gdzie chcesz go trzymać — np. do *Dokumentów*.
+### 2. Skopiuj projekt na serwer
 
-### 3. Uruchom
+```
+sudo git clone https://github.com/stainleSSStar/system-spisu-szkolen.git /opt/system-spisu-szkolen
+sudo chown -R $USER:$USER /opt/system-spisu-szkolen
+```
 
-- **Windows:** dwuklik na pliku `start-windows.bat`
-- **macOS:** dwuklik na pliku `start-mac.command`
-  (przy pierwszym uruchomieniu system może zapytać o zgodę — kliknij *Otwórz*)
+*(Jeśli serwer nie ma dostępu do internetu, skopiuj rozpakowany folder z innego komputera —
+np. przez pendrive lub `scp`.)*
 
-Po chwili sama otworzy się przeglądarka pod adresem **http://127.0.0.1:3000** — to jest Twój program.
+### 3. Uruchom program jako usługę — będzie startował sam po każdym restarcie
+
+```
+sudo cp /opt/system-spisu-szkolen/system-spisu-szkolen.service /etc/systemd/system/
+sudo nano /etc/systemd/system/system-spisu-szkolen.service
+```
+
+W otwartym pliku wpisz swoją nazwę użytkownika w polu `User=` (zapisz: Ctrl+O, Enter, wyjdź: Ctrl+X),
+a potem:
+
+```
+sudo systemctl daemon-reload
+sudo systemctl enable --now system-spisu-szkolen
+sudo systemctl status system-spisu-szkolen
+```
+
+### 4. Pozwól, żeby program był widoczny w sieci
+
+| System | Polecenie |
+|---|---|
+| Ubuntu / Debian | `sudo ufw allow 3000/tcp` |
+| Fedora | `sudo firewall-cmd --add-port=3000/tcp --permanent && sudo firewall-cmd --reload` |
+
+### 5. Gotowe
+
+Sprawdź adres serwera:
+
+```
+hostname -I
+```
+
+Wszyscy pracownicy otwierają w przeglądarce: **`http://<adres-serwera>:3000`** — i to wszystko.
+
+### Szybki test bez instalowania usługi
+
+```
+cd /opt/system-spisu-szkolen
+HOST=0.0.0.0 ./start-linux.sh
+```
+
+Program działa do momentu zamknięcia terminala (albo naciśnięcia Ctrl+C).
+
+---
+
+## Wariant B — program na jednym komputerze
+
+Jeśli na razie chcesz sprawdzić program u siebie, bez serwera.
+
+### Windows
+
+1. Zainstaluj Pythona ze strony <https://www.python.org/downloads/> — podczas instalacji
+   **zaznacz opcję „Add Python to PATH”**.
+2. Pobierz projekt: zielony przycisk **Code** → **Download ZIP** → rozpakuj.
+3. Dwuklik na pliku `start-windows.bat`.
+
+### macOS
+
+1. Zainstaluj Pythona ze strony <https://www.python.org/downloads/>.
+2. Pobierz projekt: zielony przycisk **Code** → **Download ZIP** → rozpakuj.
+3. Dwuklik na pliku `start-mac.command` (przy pierwszym uruchomieniu kliknij *Otwórz*).
+
+### Linux (komputer z pulpitem)
+
+1. Zainstaluj Pythona (tabela w wariancie A, krok 1).
+2. Pobierz i rozpakuj projekt.
+3. W terminalu:
+
+```
+cd ~/system-spisu-szkolen
+chmod +x start-linux.sh
+./start-linux.sh
+```
+
+Przeglądarka otworzy się sama pod adresem `http://127.0.0.1:3000`.
 
 ---
 
@@ -40,28 +116,34 @@ Po chwili sama otworzy się przeglądarka pod adresem **http://127.0.0.1:3000** 
 Po zalogowaniu **od razu zmień hasło**: w pasku u góry kliknij *Zmień hasło*.
 To jedyne konto, jakie jest w programie na początku — konta pracowników zakładasz sam.
 
----
-
 ## Jak dodać pracownika
 
 1. Zaloguj się jako administrator.
 2. W pasku u góry kliknij **Użytkownicy**.
 3. W części *Utwórz nowe konto* wpisz login, imię i nazwisko oraz hasło i kliknij *Utwórz konto*.
-4. Pracownik loguje się swoim loginem i hasłem — widzi wtedy swoją kartę szkoleń.
+4. Pracownik otwiera adres programu, loguje się i widzi swoją kartę szkoleń.
 
 ## Co potrafi program
 
 - **Karta szkoleń** — pracownik wpisuje datę (ręcznie albo z kalendarza), temat i uwagi.
-  Numeracja L.P. nadaje się sama. Po zapisaniu wiersza nie da się już zmienić ani usunąć.
+  Numeracja L.P. nadaje się sama. Po zapisaniu wiersza nie da się go już zmienić ani usunąć.
 - **Ocena szkolenia** — po zapisaniu wiersza pojawia się podświetlony przycisk **OCENA**.
   Wypełnia się 6 kryteriów w skali 1–5, suma liczy się sama, a podpis jest opcjonalny.
-- **Wydruk A4** — kartę szkoleń i ocenę można wydrukować (przycisk *Drukuj kartę (A4)* / *Drukuj ocenę (A4)*).
+- **Wydruk A4** — kartę i ocenę można wydrukować (*Drukuj kartę (A4)* / *Drukuj ocenę (A4)*).
 - **Panel administratora** — zakładanie kont, ustawianie haseł, podgląd i edycja szkoleń
   wszystkich pracowników (z filtrowaniem po loginie i nazwisku), dodawanie szkolenia za pracownika.
 
 ## Jak zatrzymać program
 
-Zamknij okno, w którym program działa (czarne okno na Windows, okno terminala na macOS).
+- Wariancie A (usługa): `sudo systemctl stop system-spisu-szkolen`
+- Wariancie B: zamknij okno terminala albo naciśnij Ctrl+C.
+
+## Jak zaktualizować program na serwerze
+
+```
+git -C /opt/system-spisu-szkolen pull
+sudo systemctl restart system-spisu-szkolen
+```
 
 ---
 
@@ -69,23 +151,29 @@ Zamknij okno, w którym program działa (czarne okno na Windows, okno terminala 
 
 | Objaw | Co zrobić |
 |---|---|
-| „Nie znaleziono programu Python 3” | Zainstaluj Pythona (krok 1). Na Windows pamiętaj o zaznaczeniu *Add Python to PATH*. |
-| Przeglądarka pokazuje „nie można połączyć” | Program nie jest uruchomiony — kliknij ponownie plik startowy. |
-| „Port 3000 jest zajęty” | Inny program używa tego portu. Uruchom z terminala: `PORT=4000 python3 app.py` (macOS) albo `set PORT=4000 && python app.py` (Windows) i wejdź na <http://127.0.0.1:4000>. |
-| Okno startowe od razu się zamyka | Uruchom program z terminala (`python3 app.py`), żeby zobaczyć komunikat o błędzie. |
-| Nie pamiętam hasła administratora | Inny administrator może je ustawić w *Użytkownicy → Edytuj / hasło*. Jeśli jest tylko jedno konto, trzeba usunąć plik `karta-szkolen.db` — ale to kasuje wszystkie dane. |
+| „Nie znaleziono programu Python 3” | Zainstaluj Pythona (krok 1 wariantu A). Na Windows zaznacz *Add Python to PATH*. |
+| Przeglądarka pokazuje „nie można połączyć” | Program nie działa. Sprawdź: `sudo systemctl status system-spisu-szkolen`. |
+| Działa na serwerze, ale nie u pracowników | Zapora ogniowa blokuje port 3000 — wykonaj krok 4. Sprawdź też, czy usługa ma `Environment=HOST=0.0.0.0`. |
+| „Port 3000 jest zajęty” | Inny program używa portu. Zmień port: w pliku usługi wpisz `Environment=PORT=4000`, a potem `sudo systemctl daemon-reload && sudo systemctl restart system-spisu-szkolen`. |
+| Nie pamiętam hasła administratora | Inny administrator ustawi je w *Użytkownicy → Edytuj / hasło*. Jeśli jest tylko jedno konto, trzeba usunąć plik `karta-szkolen.db` — ale to kasuje wszystkie dane. |
 
 ## Gdzie są dane
 
-Wszystko jest w jednym pliku **`karta-szkolen.db`** w folderze programu.
-Kopia zapasowa to zwykłe skopiowanie tego pliku w inne miejsce.
+Wszystko jest w jednym pliku **`karta-szkolen.db`** w folderze programu (na serwerze:
+`/opt/system-spisu-szkolen/karta-szkolen.db`). Kopia zapasowa to zwykłe skopiowanie tego pliku
+w inne miejsce.
+
+## Bezpieczeństwo
+
+- Zmień hasło administratora zaraz po pierwszym logowaniu.
+- Program jest dostępny dla każdego, kto widzi serwer w sieci — nie wystawiaj go bezpośrednio
+  do internetu. Jeśli musi być dostępny spoza sieci lokalnej, postaw przed nim serwer proxy
+  z szyfrowaniem HTTPS albo użyj dostępu przez VPN.
 
 ---
 
 ## Dla chętnych
 
-- Uruchomienie z terminala: `python3 app.py` (macOS) / `python app.py` (Windows).
 - Testy automatyczne: `python3 test_dymny.py` — wymagają świeżej bazy i działającego serwera.
-- Dostęp z innych komputerów w sieci lokalnej: `HOST=0.0.0.0 python3 app.py`, a potem wejście na
-  `http://<adres-komputera>:3000`. Pamiętaj wtedy o mocnym haśle administratora.
 - Wymagania: Python 3.8 lub nowszy, dowolna przeglądarka (Chrome, Edge, Firefox, Safari).
+- Program obsługuje spokojnie kilkadziesiąt osób pracujących jednocześnie.

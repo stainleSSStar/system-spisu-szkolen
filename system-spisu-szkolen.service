@@ -1,0 +1,28 @@
+; System Spisu Szkoleń — plik usługi systemd (automatyczny start na serwerze Linux).
+;
+; Instalacja:
+;   1. sudo cp system-spisu-szkolen.service /etc/systemd/system/
+;   2. sudo nano /etc/systemd/system/system-spisu-szkolen.service
+;      — wpisz swoją nazwę użytkownika w polu User=
+;      — sprawdź, czy ścieżki (WorkingDirectory i ExecStart) zgadzają się z miejscem,
+;        w którym leży projekt
+;   3. sudo systemctl daemon-reload
+;   4. sudo systemctl enable --now system-spisu-szkolen
+;   5. sudo systemctl status system-spisu-szkolen
+
+[Unit]
+Description=System Spisu Szkoleń
+After=network.target
+
+[Service]
+Type=simple
+User=twoja_nazwa_uzytkownika
+WorkingDirectory=/opt/system-spisu-szkolen
+Environment=HOST=0.0.0.0
+Environment=PORT=3000
+ExecStart=/usr/bin/python3 /opt/system-spisu-szkolen/app.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
