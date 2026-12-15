@@ -53,6 +53,9 @@ sudo systemctl status system-spisu-szkolen
 | Ubuntu / Debian | `sudo ufw allow 3000/tcp` |
 | Fedora | `sudo firewall-cmd --add-port=3000/tcp --permanent && sudo firewall-cmd --reload` |
 
+Na Arch i openSUSE zapora (firewalld, ufw albo inna) musi również przepuszczać port **3000/tcp** —
+w ustawieniach zapory dodaj regułę zezwalającą na ten port w sieci lokalnej.
+
 ### 5. Gotowe
 
 Sprawdź adres serwera:
@@ -175,5 +178,8 @@ w inne miejsce.
 ## Dla chętnych
 
 - Testy automatyczne: `python3 test_dymny.py` — wymagają świeżej bazy i działającego serwera.
+- Test obciążeniowy: `python3 test-wspolbieznosc.py` — 12 pracowników zapisuje szkolenia w tej samej
+  chwili (60 zapisów naraz); sprawdza, że numery L.P. się nie duplikują. Też wymaga świeżej bazy.
 - Wymagania: Python 3.8 lub nowszy, dowolna przeglądarka (Chrome, Edge, Firefox, Safari).
-- Program obsługuje spokojnie kilkadziesiąt osób pracujących jednocześnie.
+- Program obsługuje spokojnie kilkadziesiąt osób pracujących jednocześnie — sprawdzone testem
+  60 równoczesnych zapisów na jednym serwerze. Przy setkach osób naraz rozważ mocniejszy serwer.

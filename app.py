@@ -238,6 +238,19 @@ def next_lp(db, user_id):
     return row[0] if row else 1
 
 
+def take_lp(db, user_id):
+    """Atomowo pobiera numer L.P. i od razu zwiększa licznik.
+
+    Zapis zaczyna się od UPDATE, więc SQLite blokuje bazę dla innych zapisujących
+    już w tym miejscu — dwie osoby zapisujące w tej samej chwili dostają różne numery.
+    """
+    cur = db.execute("UPDATE users SET lp_seq = lp_seq + 1 WHERE id = ?", (user_id,))
+    if cur.rowcount == 0:
+        return 1
+    row = db.execute("SELECT lp_seq - 1 FROM users WHERE id = ?", (user_id,)).fetchone()
+    return row[0]
+
+
 def active_admins(db):
     return db.execute(
         "SELECT COUNT(*) FROM users WHERE role = 'admin' AND active = 1").fetchone()[0]
@@ -319,12 +332,11 @@ def karta_dodaj(ctx):
         prg("/karta", err="Podaj datę szkolenia (DD.MM.RRRR) albo wybierz ją z kalendarza.")
     if not topic:
         prg("/karta", err="Podaj temat szkolenia.")
-    lp = next_lp(ctx.db, ctx.user["id"])
+    lp = take_lp(ctx.db, ctx.user["id"])
     ctx.db.execute(
         """INSERT INTO trainings(user_id, lp, date, topic, remarks, created_at)
            VALUES (?,?,?,?,?,?)""",
         (ctx.user["id"], lp, date, topic, remarks, now_str()))
-    ctx.db.execute("UPDATE users SET lp_seq = lp_seq + 1 WHERE id = ?", (ctx.user["id"],))
     ctx.db.commit()
     prg("/karta", ok="zapisano")
 
@@ -582,12 +594,11 @@ def admin_training_create(ctx):
             err="Podaj datę szkolenia (DD.MM.RRRR) albo wybierz ją z kalendarza.")
     if not topic:
         prg("/admin/szkolenia", err="Podaj temat szkolenia.")
-    lp = next_lp(ctx.db, target["id"])
+    lp = take_lp(ctx.db, target["id"])
     ctx.db.execute(
         """INSERT INTO trainings(user_id, lp, date, topic, remarks, created_at)
            VALUES (?,?,?,?,?,?)""",
         (target["id"], lp, date, topic, remarks, now_str()))
-    ctx.db.execute("UPDATE users SET lp_seq = lp_seq + 1 WHERE id = ?", (target["id"],))
     ctx.db.commit()
     prg("/admin/szkolenia", ok="dodano")
 
