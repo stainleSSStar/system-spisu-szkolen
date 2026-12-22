@@ -19,7 +19,8 @@ Type=simple
 User=twoja_nazwa_uzytkownika
 WorkingDirectory=/opt/system-spisu-szkolen
 Environment=HOST=0.0.0.0
-Environment=PORT=3000
+Environment=PORT=80
+AmbientCapabilities=CAP_NET_BIND_SERVICE
 ExecStart=/usr/bin/python3 /opt/system-spisu-szkolen/app.py
 Restart=on-failure
 RestartSec=5

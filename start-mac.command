@@ -5,7 +5,15 @@
 
 cd "$(dirname "$0")" || exit 1
 
-PORT="${PORT:-3000}"
+PORT="${PORT:-80}"
+HOST="${HOST:-0.0.0.0}"
+export PORT HOST
+
+if [ "$PORT" = "80" ]; then
+  URL="http://127.0.0.1"
+else
+  URL="http://127.0.0.1:$PORT"
+fi
 
 if ! command -v python3 >/dev/null 2>&1; then
   echo "Nie znaleziono programu Python 3."
@@ -17,7 +25,7 @@ fi
 
 # KARTA_BEZ_PRZEGLADARKI=1 wyłącza automatyczne otwieranie przeglądarki (np. do testów).
 if [ -z "$KARTA_BEZ_PRZEGLADARKI" ]; then
-  ( sleep 2; open "http://127.0.0.1:$PORT" ) &
+  ( sleep 2; open "$URL" ) &
 fi
 
 exec python3 app.py

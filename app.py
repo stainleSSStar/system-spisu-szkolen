@@ -3,7 +3,7 @@
 """Prototyp aplikacji „Karta Szkoleń" — Python 3 (biblioteka standardowa) + SQLite.
 
 Uruchomienie:
-    python3 app.py            # http://127.0.0.1:3000
+    python3 app.py            # http://<adres-komputera> (port 80)
     PORT=4000 python3 app.py  # inny port
 """
 
@@ -25,8 +25,8 @@ import widoki as W
 
 BASE_DIR = Path(__file__).resolve().parent
 DB_PATH = Path(os.environ.get("KARTA_DB", BASE_DIR / "karta-szkolen.db"))
-HOST = os.environ.get("HOST", "127.0.0.1")
-PORT = int(os.environ.get("PORT", "3000"))
+HOST = os.environ.get("HOST", "0.0.0.0")
+PORT = int(os.environ.get("PORT", "80"))
 SESSION_COOKIE = "karta_sid"
 SESSION_DAYS = 7
 PBKDF2_ROUNDS = 200_000
@@ -143,6 +143,19 @@ def home_url(user):
     return "/admin/uzytkownicy" if is_admin(user) else "/karta"
 
 
+def safe_return_path(value, default):
+    """Zwraca tylko lokalne ścieżki powrotu do karty lub listy szkoleń."""
+    value = (value or "").strip()
+    if not value:
+        return default
+    parsed = urllib.parse.urlsplit(value)
+    if parsed.scheme or parsed.netloc or not value.startswith("/"):
+        return default
+    if parsed.path in ("/karta", "/admin/szkolenia"):
+        return value
+    return default
+
+
 # --------------------------------------------------------------------------- #
 #  wyjątki sterujące
 # --------------------------------------------------------------------------- #
@@ -165,7 +178,8 @@ def prg(path, ok=None, err=None):
         params["ok"] = ok
     if err:
         params["err"] = err
-    url = path + ("?" + urllib.parse.urlencode(params) if params else "")
+    separator = "&" if "?" in path else "?"
+    url = path + (separator + urllib.parse.urlencode(params) if params else "")
     raise Redirect(url)
 
 
@@ -233,13 +247,13 @@ def karta_rows(db, user_id):
 
 
 def next_lp(db, user_id):
-    """Następny numer L.P. użytkownika (trwały licznik — numery się nie powtarzają)."""
+    """Następny numer Lp. użytkownika (trwały licznik — numery się nie powtarzają)."""
     row = db.execute("SELECT lp_seq FROM users WHERE id = ?", (user_id,)).fetchone()
     return row[0] if row else 1
 
 
 def take_lp(db, user_id):
-    """Atomowo pobiera numer L.P. i od razu zwiększa licznik.
+    """Atomowo pobiera numer Lp. i od razu zwiększa licznik.
 
     Zapis zaczyna się od UPDATE, więc SQLite blokuje bazę dla innych zapisujących
     już w tym miejscu — dwie osoby zapisujące w tej samej chwili dostają różne numery.
@@ -357,7 +371,9 @@ def druk_karta(ctx):
         if target is None:
             raise HttpError(404, "Nie znaleziono takiego konta.")
     rows = karta_rows(ctx.db, target["id"])
-    return W.karta_print(target, rows, ctx.csrf)
+    default_back = "/admin/szkolenia" if konto else "/karta"
+    back_url = safe_return_path(ctx.q("powrot"), default_back)
+    return W.karta_print(target, rows, ctx.csrf, back_url=back_url)
 
 
 # ---- Ocena ----------------------------------------------------------------- #
@@ -368,7 +384,8 @@ def ocena_form(ctx, tid):
     ev = ctx.db.execute("SELECT * FROM evaluations WHERE training_id = ?",
                         (tr["id"],)).fetchone()
     locked = ev is not None and not is_admin(ctx.user)
-    return W.ocena_page(ctx.user, tr, ev, ctx.csrf, locked, ctx.flash())
+    back_url = safe_return_path(ctx.q("powrot"), "/karta")
+    return W.ocena_page(ctx.user, tr, ev, ctx.csrf, locked, ctx.flash(), back_url=back_url)
 
 
 @route("POST", r"/ocena/(\d+)")
@@ -379,9 +396,11 @@ def ocena_save(ctx, tid):
                         (tr["id"],)).fetchone()
     if ev is not None and not is_admin(ctx.user):
         raise HttpError(403, "Ocena została już zapisana — nie można jej zmienić.")
+    back_url = safe_return_path(ctx.form.get("powrot"), "/karta")
 
     def fail(msg):
-        return W.ocena_page(ctx.user, tr, ev, ctx.csrf, False, ("err", msg), ctx.form)
+        return W.ocena_page(ctx.user, tr, ev, ctx.csrf, False, ("err", msg), ctx.form,
+                            back_url=back_url)
 
     points = []
     for i in range(1, 5):
@@ -409,7 +428,8 @@ def ocena_save(ctx, tid):
              updated_at = excluded.updated_at""",
         (tr["id"], topic, date, *points, total, signature, now, now))
     ctx.db.commit()
-    prg(f"/ocena/{tr['id']}", ok="ocena")
+    powrot = urllib.parse.urlencode({"powrot": back_url})
+    prg(f"/ocena/{tr['id']}?{powrot}", ok="ocena")
 
 
 @route("GET", r"/druk/ocena/(\d+)")
@@ -420,7 +440,8 @@ def druk_ocena(ctx, tid):
                         (tr["id"],)).fetchone()
     if ev is None:
         raise HttpError(404, "Ocena dla tego szkolenia nie została jeszcze zapisana.")
-    return W.ocena_print(ctx.user, tr, ev, ctx.csrf)
+    back_url = safe_return_path(ctx.q("powrot"), "/karta")
+    return W.ocena_print(ctx.user, tr, ev, ctx.csrf, back_url=back_url)
 
 
 # ---- własne hasło ---------------------------------------------------------- #
@@ -561,6 +582,12 @@ def admin_trainings(ctx):
     require_admin(ctx)
     f_konto = ctx.q("konto").strip()
     f_nazwa = ctx.q("nazwa").strip()
+    f_uzytkownicy = []
+    for raw in ctx.query.get("uzytkownicy", []):
+        if raw.isdigit():
+            uid = int(raw)
+            if uid not in f_uzytkownicy:
+                f_uzytkownicy.append(uid)
     rows = ctx.db.execute(
         """SELECT t.*, u.login, u.display_name, e.total AS eval_total
              FROM trainings t
@@ -571,9 +598,13 @@ def admin_trainings(ctx):
         rows = [r for r in rows if f_konto.casefold() in r["login"].casefold()]
     if f_nazwa:
         rows = [r for r in rows if f_nazwa.casefold() in r["display_name"].casefold()]
+    if f_uzytkownicy:
+        rows = [r for r in rows if r["user_id"] in f_uzytkownicy]
     users = ctx.db.execute(
-        "SELECT id, login, display_name, active FROM users ORDER BY display_name").fetchall()
-    return W.trainings_page(ctx.user, rows, {"konto": f_konto, "nazwa": f_nazwa},
+        "SELECT id, login, display_name, active, role FROM users ORDER BY display_name").fetchall()
+    return W.trainings_page(ctx.user, rows,
+                            {"konto": f_konto, "nazwa": f_nazwa,
+                             "uzytkownicy": f_uzytkownicy},
                             ctx.csrf, ctx.flash(), users, ctx.q("dodaj") or None)
 
 
@@ -609,7 +640,8 @@ def admin_training_edit_form(ctx, tid):
     tr = load_training(ctx.db, int(tid))
     if tr is None:
         raise HttpError(404, "Nie znaleziono takiego szkolenia.")
-    return W.training_edit_page(ctx.user, tr, ctx.csrf, ctx.flash())
+    back_url = safe_return_path(ctx.q("powrot"), "/admin/szkolenia")
+    return W.training_edit_page(ctx.user, tr, ctx.csrf, ctx.flash(), back_url=back_url)
 
 
 @route("POST", r"/admin/szkolenia/(\d+)/edycja")
@@ -618,19 +650,22 @@ def admin_training_edit_save(ctx, tid):
     tr = load_training(ctx.db, int(tid))
     if tr is None:
         raise HttpError(404, "Nie znaleziono takiego szkolenia.")
+    back_url = safe_return_path(ctx.form.get("powrot"), "/admin/szkolenia")
     date = norm_date(ctx.form.get("data", ""))
     topic = ctx.form.get("temat", "").strip()
     remarks = ctx.form.get("uwagi", "").strip()
     if date is None:
         return W.training_edit_page(ctx.user, tr, ctx.csrf,
-                                    ("err", "Data musi być w formacie DD.MM.RRRR."))
+                                    ("err", "Data musi być w formacie DD.MM.RRRR."),
+                                    back_url=back_url)
     if not topic:
         return W.training_edit_page(ctx.user, tr, ctx.csrf,
-                                    ("err", "Temat szkolenia jest wymagany."))
+                                    ("err", "Temat szkolenia jest wymagany."),
+                                    back_url=back_url)
     ctx.db.execute("UPDATE trainings SET date = ?, topic = ?, remarks = ? WHERE id = ?",
                    (date, topic, remarks, tr["id"]))
     ctx.db.commit()
-    prg("/admin/szkolenia", ok="zmieniono")
+    prg(back_url, ok="zmieniono")
 
 
 @route("POST", r"/admin/szkolenia/(\d+)/usun")

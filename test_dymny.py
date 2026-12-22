@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """Test dymny prototypu „System Spisu Szkoleń" — uruchamiaj przy działającym serwerze.
 
-    python3 test_dymny.py                      # serwer na porcie 3000
+    python3 test_dymny.py                      # serwer na porcie 80
     PORT=3111 python3 test_dymny.py            # inny port
 
 Test zakłada świeżą bazę (usuń plik bazy i zrestartuj serwer przed uruchomieniem).
@@ -14,7 +14,7 @@ import re
 import sys
 import urllib.parse
 
-HOST, PORT = "127.0.0.1", int(os.environ.get("PORT", "3000"))
+HOST, PORT = "127.0.0.1", int(os.environ.get("PORT", "80"))
 FAILED = []
 PASSED = 0
 
@@ -103,8 +103,14 @@ def main():
     check("strona główna użytkownika to karta", "/karta" in (loc or "") or "Karta szkoleń" in html)
     check("karta: tytuł", "<h1>KARTA SZKOLEŃ</h1>" in html)
     check("karta: imię i nazwisko + nazwa wyświetlana", "Imię i nazwisko" in html and "Jan Kowalski" in html)
-    for header in ("L.P", "Data", "Temat szkolenia", "Uwagi szkolenie zewnętrzne/wewnętrzne"):
+    for header in ("Lp.", "Data", "Temat szkolenia", "Uwagi szkolenie zewnętrzne/wewnętrzne"):
         check(f"karta: nagłówek „{header}”", header in html)
+    check("karta: nagłówek Lp. bez starych wariantów",
+          ">Lp.</th>" in html and ">L.P</th>" not in html and ">LP.</th>" not in html)
+    check("karta: dropdown rodzaju szkolenia",
+          'id="uwagi-karta"' in html
+          and '<option value="Szkolenie wewnętrzne">Szkolenie wewnętrzne</option>' in html
+          and '<option value="Szkolenie zewnętrzne">Szkolenie zewnętrzne</option>' in html)
     check("karta: brak przycisków admina", "Edytuj" not in html and "Usuń" not in html)
     st, _, _ = u.request("GET", "/admin/uzytkownicy", follow=False)
     check("użytkownik nie wejdzie do panelu (403)", st == 403, st)
@@ -113,7 +119,7 @@ def main():
     csrf = u.csrf(html)
     st, loc, html = u.request("POST", "/karta/dodaj",
                               {"csrf": csrf, "data": "12.03.2026", "temat": "BHP podstawowe",
-                               "uwagi": "wewnętrzne"}, follow=False)
+                               "uwagi": "Szkolenie wewnętrzne"}, follow=False)
     check("zapis rekordu → przekierowanie", st == 303 and "ok=zapisano" in (loc or ""), (st, loc))
     st, loc, html = u.request("GET", "/karta")
     check("rekord widoczny", "BHP podstawowe" in html and "12.03.2026" in html)
@@ -123,7 +129,7 @@ def main():
     csrf = u.csrf(html)
     u.request("POST", "/karta/dodaj",
               {"csrf": csrf, "data": "2026-04-01", "temat": "Ochrona danych",
-               "uwagi": "zewnętrzne"})
+               "uwagi": "Szkolenie zewnętrzne"})
     st, loc, html = u.request("GET", "/karta")
     check("data z kalendarza znormalizowana", "01.04.2026" in html)
     check("LP = 2", re.search(r'<td class="center">2</td>', html) is not None)
@@ -141,6 +147,11 @@ def main():
     tid = re.search(r'/ocena/(\d+)', row).group(1)
     st, loc, html = u.request("GET", f"/ocena/{tid}")
     check("ocena: nagłówek", "KRYTERIA OCENY SKUTECZNOŚCI SZKOLEŃ ZEWNĘTRZNYCH" in html)
+    check("ocena: użytkownik wraca do karty",
+          'href="/karta">Wróć do karty</a>' in html
+          and 'name="powrot" value="/karta"' in html)
+    check("ocena: nagłówek Lp. bez starych wariantów",
+          ">Lp.</th>" in html and ">L.P</th>" not in html and ">LP.</th>" not in html)
     check("ocena: odstęp 25 mm", "gap-ocena" in html and ".gap-ocena { height:25mm; }" in html)
     for kryt in ("Przydatność na stanowisku pracy", "Zdobycie nowej wiedzy",
                  "Uzyskanie nowych umiejętności", "Merytoryczna ocena szkolenia",
@@ -162,11 +173,26 @@ def main():
     check("ocena zapisana", "Ocena została zapisana" in html)
     check("suma = 17", 'id="suma">17<' in html, html[html.find("suma"):][:80])
     check("ocena zablokowana po zapisie", "Drukuj ocenę" in html and 'name="c1"' not in html)
+    check("ocena: po zapisie nadal wraca do karty",
+          'href="/karta">Wróć do karty</a>' in html)
     st, _, _ = u.request("POST", f"/ocena/{tid}", {"csrf": csrf, "c1": "1", "c2": "1",
                                                    "c3": "1", "c4": "1"})
     check("ponowny zapis oceny przez użytkownika → 403", st == 403, st)
     st, _, html = u.request("GET", f"/druk/ocena/{tid}")
     check("wydruk oceny", st == 200 and "KRYTERIA OCENY" in html and "Jan Kowalski" in html)
+    check("wydruk oceny: metadane po prawej",
+          ".doc-meta { text-align:right;" in html
+          and 'aria-label="Numer dokumentu" value="ZDPO/03/09"' in html
+          and 'aria-label="Data wydania" value="Data wydania: 2022-05-06"' in html)
+    check("wydruk oceny: powrót do widoku oceny",
+          f'href="/ocena/{tid}?powrot=%2Fkarta">Wróć</a>' in html)
+
+    st, _, html = u.request("GET", "/druk/karta")
+    check("wydruk karty: metadane po prawej",
+          st == 200 and ".doc-meta { text-align:right;" in html
+          and 'aria-label="Numer dokumentu" value="ZDPO/03/04"' in html
+          and 'aria-label="Data wydania" value="Data wydania 2014-06-30"' in html)
+    check("wydruk karty: powrót do własnej karty", 'href="/karta">Wróć</a>' in html)
 
     st, _, html = u.request("GET", "/karta")
     check("karta: przycisk OCENA już niepodświetlony", "OCENA ✓ 17/20" in html)
@@ -197,7 +223,7 @@ def main():
     check("anna nie otworzy cudzej oceny (403)", st == 403, st)
     csrf = a.csrf(html)
     a.request("POST", "/karta/dodaj", {"csrf": csrf, "data": "05.05.2026",
-                                       "temat": "Szkolenie Anny", "uwagi": "zewnętrzne"})
+                                       "temat": "Szkolenie Anny", "uwagi": "Szkolenie zewnętrzne"})
     st, _, html = a.request("GET", "/karta")
     check("anna: LP = 1 (numeracja własna)", re.search(r'<td class="center">1</td>', html) is not None)
 
@@ -237,19 +263,58 @@ def main():
     st, _, html = ad.request("GET", "/admin/szkolenia")
     check("wszystkie szkolenia", "BHP podstawowe" in html and "Szkolenie Anny" in html)
     check("kolumny: konto i nazwa wyświetlana", "Konto (login)" in html and "Nazwa wyświetlana" in html)
+    check("filtry: tabele administratorów i użytkowników",
+          '<h2>Administratorzy</h2>' in html
+          and '<h2>Użytkownicy</h2>' in html
+          and 'id="filtry-administratorzy"' in html
+          and 'id="filtry-uzytkownicy"' in html)
+    admin_filter = re.search(r'<table id="filtry-administratorzy">(.*?)</table>', html, re.S).group(1)
+    regular_filter = re.search(r'<table id="filtry-uzytkownicy">(.*?)</table>', html, re.S).group(1)
+    check("filtry: administratorzy są w pierwszej tabeli",
+          'name="uzytkownicy" value="1"' in admin_filter
+          and 'name="uzytkownicy" value="2"' not in admin_filter)
+    check("filtry: zwykli użytkownicy są w drugiej tabeli",
+          'name="uzytkownicy" value="2"' in regular_filter
+          and 'name="uzytkownicy" value="3"' in regular_filter
+          and 'name="uzytkownicy" value="1"' not in regular_filter)
     st, _, html = ad.request("GET", "/admin/szkolenia?konto=jan")
     check("filtr po koncie", "BHP podstawowe" in html and "Szkolenie Anny" not in html)
     st, _, html = ad.request("GET", "/admin/szkolenia?nazwa=nowak")
     check("filtr po nazwie wyświetlanej", "Szkolenie Anny" in html and "BHP podstawowe" not in html)
+    st, _, html = ad.request("GET", "/admin/szkolenia?uzytkownicy=2")
+    check("filtr po jednym użytkowniku", "BHP podstawowe" in html and "Szkolenie Anny" not in html)
+    check("filtr: wybrany użytkownik pozostaje zaznaczony",
+          'name="uzytkownicy" value="2" checked' in html)
+    st, _, html = ad.request("GET", "/admin/szkolenia?uzytkownicy=2&uzytkownicy=3")
+    check("filtr po wielu użytkownikach", "BHP podstawowe" in html and "Szkolenie Anny" in html)
+    powrot_users = urllib.parse.quote(
+        "/admin/szkolenia?uzytkownicy=2&uzytkownicy=3", safe="")
+    check("filtr: akcje zachowują wybranych użytkowników",
+          f'/ocena/{tid}?powrot={powrot_users}' in html)
+    st, _, html = ad.request("GET", "/admin/szkolenia?uzytkownicy=3&konto=anna")
+    check("filtr użytkownika łączy się z filtrem tekstowym",
+          "Szkolenie Anny" in html and "BHP podstawowe" not in html)
+    st, _, html = ad.request("GET", "/admin/szkolenia?uzytkownicy=3&konto=jan")
+    check("niezgodne filtry nie pokazują rekordów",
+          "Brak szkoleń dla podanych filtrów." in html)
+    st, _, html = ad.request("GET", "/admin/szkolenia?uzytkownicy=999")
+    check("nieprawidłowy identyfikator użytkownika daje pustą listę",
+          "Brak szkoleń dla podanych filtrów." in html)
+    st, _, html = ad.request("GET", "/admin/szkolenia?uzytkownicy=x&uzytkownicy=2")
+    check("błędne identyfikatory są ignorowane",
+          "BHP podstawowe" in html and "Szkolenie Anny" not in html)
 
     print("== admin dodaje szkolenie za użytkownika ==")
     st, _, html = ad.request("GET", "/admin/szkolenia")
     check("formularz dodawania szkolenia", "Dodaj szkolenie dla użytkownika" in html
           and 'name="user_id"' in html)
+    check("admin: dropdown rodzaju szkolenia",
+          '<option value="Szkolenie wewnętrzne">Szkolenie wewnętrzne</option>' in html
+          and '<option value="Szkolenie zewnętrzne">Szkolenie zewnętrzne</option>' in html)
     csrf = ad.csrf(html)
     st, loc, html = ad.request("POST", "/admin/szkolenia/nowe",
                                {"csrf": csrf, "user_id": "3", "data": "10.06.2026",
-                                "temat": "Szkolenie dodane przez admina", "uwagi": "zewnętrzne"})
+                                "temat": "Szkolenie dodane przez admina", "uwagi": "Szkolenie zewnętrzne"})
     check("admin dodaje szkolenie", "Szkolenie zostało dodane" in html)
     st, _, html = a.request("GET", "/karta")
     check("szkolenie od admina jest w karcie Anny", "Szkolenie dodane przez admina" in html)
@@ -271,25 +336,53 @@ def main():
     check("lista użytkowników zaznacza wybrane konto",
           re.search(r'<option value="3" selected>', html) is not None)
 
-    tid1 = re.search(r'/ocena/(\d+)">OCENA</a>', html)
     st, _, html = ad.request("GET", "/admin/szkolenia?konto=jan")
     first_id = re.search(r'/admin/szkolenia/(\d+)/edycja', html).group(1)
-    st, _, html = ad.request("GET", f"/admin/szkolenia/{first_id}/edycja")
+    powrot = urllib.parse.quote("/admin/szkolenia?konto=jan", safe="")
+    check("admin: link oceny zachowuje filtr",
+          f'/ocena/{tid}?powrot={powrot}' in html)
+    check("admin: link edycji zachowuje filtr",
+          f'/admin/szkolenia/{first_id}/edycja?powrot={powrot}' in html)
+    check("admin: link karty zachowuje filtr",
+          f'/druk/karta?konto=2&amp;powrot={powrot}' in html)
+    st, _, html = ad.request("GET", f"/admin/szkolenia/{first_id}/edycja?powrot={powrot}")
+    check("admin: edycja pokazuje wybrany rodzaj szkolenia",
+          '<option value="Szkolenie wewnętrzne" selected>Szkolenie wewnętrzne</option>' in html)
+    check("admin: anuluj wraca do filtrowanej listy",
+          'href="/admin/szkolenia?konto=jan">Anuluj</a>' in html
+          and 'name="powrot" value="/admin/szkolenia?konto=jan"' in html)
     csrf = ad.csrf(html)
-    st, loc, html = ad.request("POST", f"/admin/szkolenia/{first_id}/edycja",
-                               {"csrf": csrf, "data": "13.03.2026", "temat": "BHP podstawowe (poprawione)",
-                                "uwagi": "wewnętrzne"})
+    st, loc, _ = ad.request("POST", f"/admin/szkolenia/{first_id}/edycja",
+                            {"csrf": csrf, "powrot": "/admin/szkolenia?konto=jan",
+                             "data": "13.03.2026", "temat": "BHP podstawowe (poprawione)",
+                             "uwagi": "Szkolenie wewnętrzne"}, follow=False)
+    check("admin: zapis wraca do filtrowanej listy",
+          st == 303 and loc == "/admin/szkolenia?konto=jan&ok=zmieniono", (st, loc))
+    st, _, html = ad.request("GET", loc)
     check("admin edytuje szkolenie", "Zmiany zostały zapisane" in html)
     st, _, html = c3.request("GET", "/karta")
     check("użytkownik widzi poprawkę", "BHP podstawowe (poprawione)" in html and "13.03.2026" in html)
 
-    st, _, html = ad.request("GET", f"/ocena/{tid}")
+    st, _, html = ad.request("GET", f"/ocena/{tid}?powrot={powrot}")
     check("admin może otworzyć ocenę", st == 200)
+    check("admin: ocena wraca do panelu szkoleń",
+          'href="/admin/szkolenia?konto=jan">Wróć do panelu</a>' in html
+          and 'name="powrot" value="/admin/szkolenia?konto=jan"' in html)
     csrf = ad.csrf(html)
-    st, loc, html = ad.request("POST", f"/ocena/{tid}", {"csrf": csrf, "c1": "1", "c2": "1",
-                                                         "c3": "1", "c4": "1", "temat": "Ochrona danych",
-                                                         "data": "01.04.2026", "podpis": ""})
+    st, loc, _ = ad.request("POST", f"/ocena/{tid}",
+                            {"csrf": csrf, "powrot": "/admin/szkolenia?konto=jan",
+                             "c1": "1", "c2": "1", "c3": "1", "c4": "1",
+                             "temat": "Ochrona danych", "data": "01.04.2026",
+                             "podpis": ""}, follow=False)
+    check("admin: zapis oceny zachowuje powrót do panelu",
+          st == 303 and loc == f"/ocena/{tid}?powrot={powrot}&ok=ocena", (st, loc))
+    st, _, html = ad.request("GET", loc)
     check("admin może poprawić ocenę", "Ocena została zapisana" in html and 'id="suma">4<' in html)
+    check("admin: po zapisie nadal wraca do panelu",
+          'href="/admin/szkolenia?konto=jan">Wróć do panelu</a>' in html)
+    st, _, html = ad.request("GET", f"/druk/ocena/{tid}?powrot={powrot}")
+    check("admin: wydruk oceny wraca do widoku z panelem",
+          f'href="/ocena/{tid}?powrot={powrot}">Wróć</a>' in html)
 
     st, _, html = ad.request("GET", "/admin/szkolenia?konto=jan")
     csrf = ad.csrf(html)
@@ -298,9 +391,10 @@ def main():
 
     st, _, html = c3.request("GET", "/karta")
     c3.request("POST", "/karta/dodaj", {"csrf": c3.csrf(html), "data": "02.06.2026",
-                                        "temat": "Szkolenie po usunięciu", "uwagi": ""})
+                                        "temat": "Szkolenie po usunięciu",
+                                        "uwagi": "Szkolenie zewnętrzne"})
     st, _, html = c3.request("GET", "/karta")
-    check("numeracja L.P. nie cofa się po usunięciu (LP = 3)",
+    check("numeracja Lp. nie cofa się po usunięciu (LP = 3)",
           re.search(r'<td class="center">3</td>', html) is not None
           and re.search(r'<td class="center">1</td>', html) is None)
 
@@ -324,6 +418,15 @@ def main():
 
     st, _, html = ad.request("GET", "/druk/karta?konto=3")
     check("admin drukuje cudzą kartę", st == 200 and "Anna Nowak" in html)
+    check("admin: druk cudzej karty wraca do listy szkoleń",
+          'href="/admin/szkolenia">Wróć</a>' in html)
+    powrot = urllib.parse.quote("/admin/szkolenia?nazwa=nowak", safe="")
+    st, _, html = ad.request("GET", f"/druk/karta?konto=3&powrot={powrot}")
+    check("admin: druk cudzej karty zachowuje filtr",
+          'href="/admin/szkolenia?nazwa=nowak">Wróć</a>' in html)
+    st, _, html = ad.request("GET", "/druk/karta?konto=3&powrot=https%3A%2F%2Fexample.com")
+    check("admin: niebezpieczny adres powrotu jest odrzucony",
+          'href="/admin/szkolenia">Wróć</a>' in html)
     st, _, _ = c3.request("GET", "/druk/karta?konto=3", follow=False)
     check("użytkownik nie wydrukuje cudzej karty (403)", st == 403, st)
 

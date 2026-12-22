@@ -15,7 +15,14 @@ if errorlevel 1 (
   exit /b 1
 )
 
-if "%KARTA_BEZ_PRZEGLADARKI%"=="" start "" cmd /c "timeout /t 2 >nul & start http://127.0.0.1:3000"
+if not defined PORT set "PORT=80"
+if not defined HOST set "HOST=0.0.0.0"
+
+if "%PORT%"=="80" (
+  if "%KARTA_BEZ_PRZEGLADARKI%"=="" start "" http://127.0.0.1/
+) else (
+  if "%KARTA_BEZ_PRZEGLADARKI%"=="" start "" http://127.0.0.1:%PORT%/
+)
 
 python app.py
 pause

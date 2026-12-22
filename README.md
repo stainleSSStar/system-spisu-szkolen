@@ -50,10 +50,10 @@ sudo systemctl status system-spisu-szkolen
 
 | System | Polecenie |
 |---|---|
-| Ubuntu / Debian | `sudo ufw allow 3000/tcp` |
-| Fedora | `sudo firewall-cmd --add-port=3000/tcp --permanent && sudo firewall-cmd --reload` |
+| Ubuntu / Debian | `sudo ufw allow 80/tcp` |
+| Fedora | `sudo firewall-cmd --add-port=80/tcp --permanent && sudo firewall-cmd --reload` |
 
-Na Arch i openSUSE zapora (firewalld, ufw albo inna) musi również przepuszczać port **3000/tcp** —
+Na Arch i openSUSE zapora (firewalld, ufw albo inna) musi również przepuszczać port **80/tcp** —
 w ustawieniach zapory dodaj regułę zezwalającą na ten port w sieci lokalnej.
 
 ### 5. Gotowe
@@ -64,13 +64,13 @@ Sprawdź adres serwera:
 hostname -I
 ```
 
-Wszyscy pracownicy otwierają w przeglądarce: **`http://<adres-serwera>:3000`** — i to wszystko.
+Wszyscy pracownicy otwierają w przeglądarce: **`http://<adres-serwera>`** — i to wszystko.
 
 ### Szybki test bez instalowania usługi
 
 ```
 cd /opt/system-spisu-szkolen
-HOST=0.0.0.0 ./start-linux.sh
+./start-linux.sh
 ```
 
 Program działa do momentu zamknięcia terminala (albo naciśnięcia Ctrl+C).
@@ -94,6 +94,14 @@ Jeśli na razie chcesz sprawdzić program u siebie, bez serwera.
 2. Pobierz projekt: zielony przycisk **Code** → **Download ZIP** → rozpakuj.
 3. Dwuklik na pliku `start-mac.command` (przy pierwszym uruchomieniu kliknij *Otwórz*).
 
+Na macOS port 80 wymaga uprawnień administratora. Jeśli dwuklik nie wystarcza, uruchom w Terminalu:
+
+```
+sudo env KARTA_BEZ_PRZEGLADARKI=1 python3 app.py
+```
+
+Program będzie wtedy dostępny w sieci lokalnej pod adresem `http://<adres-Maca>`.
+
 ### Linux (komputer z pulpitem)
 
 1. Zainstaluj Pythona (tabela w wariancie A, krok 1).
@@ -106,7 +114,7 @@ chmod +x start-linux.sh
 ./start-linux.sh
 ```
 
-Przeglądarka otworzy się sama pod adresem `http://127.0.0.1:3000`.
+Przeglądarka otworzy się sama pod adresem `http://127.0.0.1`.
 
 ---
 
@@ -128,13 +136,15 @@ To jedyne konto, jakie jest w programie na początku — konta pracowników zak�
 
 ## Co potrafi program
 
-- **Karta szkoleń** — pracownik wpisuje datę (ręcznie albo z kalendarza), temat i uwagi.
-  Numeracja L.P. nadaje się sama. Po zapisaniu wiersza nie da się go już zmienić ani usunąć.
+- **Karta szkoleń** — pracownik wpisuje datę (ręcznie albo z kalendarza), temat i wybiera rodzaj szkolenia: wewnętrzne lub zewnętrzne.
+  Numeracja Lp. nadaje się sama. Po zapisaniu wiersza nie da się go już zmienić ani usunąć.
 - **Ocena szkolenia** — po zapisaniu wiersza pojawia się podświetlony przycisk **OCENA**.
   Wypełnia się 6 kryteriów w skali 1–5, suma liczy się sama, a podpis jest opcjonalny.
 - **Wydruk A4** — kartę i ocenę można wydrukować (*Drukuj kartę (A4)* / *Drukuj ocenę (A4)*).
+  Przed drukiem można edytować numer dokumentu i datę wydania wyświetlane w prawym górnym rogu.
 - **Panel administratora** — zakładanie kont, ustawianie haseł, podgląd i edycja szkoleń
-  wszystkich pracowników (z filtrowaniem po loginie i nazwisku), dodawanie szkolenia za pracownika.
+  wszystkich pracowników (z filtrowaniem po loginie i nazwisku oraz wielokrotnym wyborem
+  użytkowników z tabel administratorów i zwykłych użytkowników), dodawanie szkolenia za pracownika.
 
 ## Jak zatrzymać program
 
@@ -143,10 +153,11 @@ To jedyne konto, jakie jest w programie na początku — konta pracowników zak�
 
 ## Jak zaktualizować program na serwerze
 
-```
-git -C /opt/system-spisu-szkolen pull
-sudo systemctl restart system-spisu-szkolen
-```
+Pełna instrukcja krok po kroku, napisana dla administratorów bez zaawansowanej znajomości Linuksa, znajduje się w pliku:
+
+**[INSTRUKCJA-AKTUALIZACJI.md](INSTRUKCJA-AKTUALIZACJI.md)**
+
+Instrukcja obejmuje m.in. kopię zapasową bazy, aktualizację kodu, wymianę pliku usługi systemd, otwarcie portu 80, ponowne uruchomienie programu i sprawdzenie poprawności działania.
 
 ---
 
@@ -156,8 +167,9 @@ sudo systemctl restart system-spisu-szkolen
 |---|---|
 | „Nie znaleziono programu Python 3” | Zainstaluj Pythona (krok 1 wariantu A). Na Windows zaznacz *Add Python to PATH*. |
 | Przeglądarka pokazuje „nie można połączyć” | Program nie działa. Sprawdź: `sudo systemctl status system-spisu-szkolen`. |
-| Działa na serwerze, ale nie u pracowników | Zapora ogniowa blokuje port 3000 — wykonaj krok 4. Sprawdź też, czy usługa ma `Environment=HOST=0.0.0.0`. |
-| „Port 3000 jest zajęty” | Inny program używa portu. Zmień port: w pliku usługi wpisz `Environment=PORT=4000`, a potem `sudo systemctl daemon-reload && sudo systemctl restart system-spisu-szkolen`. |
+| Działa na serwerze, ale nie u pracowników | Zapora ogniowa blokuje port 80 — wykonaj krok 4. Sprawdź też, czy usługa ma `Environment=HOST=0.0.0.0`. |
+| „Port 80 jest zajęty” | Inny program używa portu. Zmień port: w pliku usługi wpisz `Environment=PORT=4000`, a potem `sudo systemctl daemon-reload && sudo systemctl restart system-spisu-szkolen`. |
+| macOS: brak uprawnień do portu 80 | Uruchom program z uprawnieniami administratora: `sudo env KARTA_BEZ_PRZEGLADARKI=1 python3 app.py`. |
 | Nie pamiętam hasła administratora | Inny administrator ustawi je w *Użytkownicy → Edytuj / hasło*. Jeśli jest tylko jedno konto, trzeba usunąć plik `karta-szkolen.db` — ale to kasuje wszystkie dane. |
 
 ## Gdzie są dane
@@ -179,7 +191,7 @@ w inne miejsce.
 
 - Testy automatyczne: `python3 test_dymny.py` — wymagają świeżej bazy i działającego serwera.
 - Test obciążeniowy: `python3 test-wspolbieznosc.py` — 12 pracowników zapisuje szkolenia w tej samej
-  chwili (60 zapisów naraz); sprawdza, że numery L.P. się nie duplikują. Też wymaga świeżej bazy.
+  chwili (60 zapisów naraz); sprawdza, że numery Lp. się nie duplikują. Też wymaga świeżej bazy.
 - Wymagania: Python 3.8 lub nowszy, dowolna przeglądarka (Chrome, Edge, Firefox, Safari).
 - Program obsługuje spokojnie kilkadziesiąt osób pracujących jednocześnie — sprawdzone testem
   60 równoczesnych zapisów na jednym serwerze. Przy setkach osób naraz rozważ mocniejszy serwer.

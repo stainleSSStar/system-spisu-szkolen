@@ -13,7 +13,7 @@ import re
 import threading
 import urllib.parse
 
-HOST, PORT = "127.0.0.1", int(os.environ.get("PORT", "3000"))
+HOST, PORT = "127.0.0.1", int(os.environ.get("PORT", "80"))
 USERS = [f"prac{i:02d}" for i in range(1, 13)]
 WRITES_PER_USER = 5
 
@@ -76,7 +76,7 @@ def main():
         start.wait()
         st, loc, raw = c.request("POST", "/karta/dodaj",
                                  {"csrf": token, "data": "01.02.2026",
-                                  "temat": f"Szkolenie {u} #{i}", "uwagi": "test"},
+                                  "temat": f"Szkolenie {u} #{i}", "uwagi": "Szkolenie wewnętrzne"},
                                  follow=False)
         with lock:
             results.append((u, i, st, loc, raw))

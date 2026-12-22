@@ -2,6 +2,7 @@
 """Warstwa widoków (HTML + CSS) prototypu „Karta Szkoleń"."""
 
 import html
+import urllib.parse
 
 esc = html.escape
 
@@ -12,6 +13,10 @@ CRITERIA = [
     "Merytoryczna ocena szkolenia",
 ]
 MAX_SCORE = 20
+TRAINING_TYPES = (
+    "Szkolenie wewnętrzne",
+    "Szkolenie zewnętrzne",
+)
 NOTE = ("Oceny szkolenia dokonuje uczestnik szkolenia zewnętrznego "
         "organizowanego w innych jednostkach organizacyjnych.")
 
@@ -56,6 +61,13 @@ form.inline { display:inline; }
 label { display:block; font-size:13px; color:#455a64; margin-bottom:4px; }
 .field { margin-bottom:12px; }
 .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.user-filters { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px; }
+.user-filter-table table { margin-bottom:12px; }
+.user-filter-table th, .user-filter-table td { padding:5px 7px; font-size:13px; }
+.user-filter-table td.center { text-align:center; }
+.user-filter-table input[type=checkbox] { width:auto; }
+.user-filter-table tr.selected { background:var(--green-soft); }
+.user-filter-table label { margin:0; color:var(--ink); cursor:pointer; }
 .hint { font-size:13px; color:#546e7a; margin-top:4px; }
 .actions { white-space:nowrap; }
 .actions .btn, .actions button { margin-right:4px; }
@@ -66,6 +78,10 @@ label { display:block; font-size:13px; color:#455a64; margin-bottom:4px; }
   box-shadow:0 2px 14px rgba(0,0,0,.16); font-family:"Times New Roman", Times, serif; color:#000; }
 .doc h1 { text-align:center; font-size:19pt; margin:0 0 6mm; line-height:1.25; }
 .doc h1.one-line { font-size:14pt; white-space:nowrap; }
+.doc-meta { text-align:right; font-size:11pt; line-height:1.35; margin-bottom:4mm; }
+.doc-meta input { display:block; width:100%; margin:0; padding:0; border:0; border-radius:0;
+  background:transparent; color:#000; text-align:right; font:inherit; }
+.doc-meta input:focus { outline:1px dotted #666; outline-offset:1px; }
 .name-line { font-size:12pt; }
 .tab { display:inline-block; width:10mm; }
 .name-value { font-weight:bold; }
@@ -204,7 +220,7 @@ def _karta_rows_html(rows, is_admin, csrf, show_actions=True):
             admin_bits = ""
             if is_admin:
                 admin_bits = (
-                    f'<a class="btn small secondary" href="/admin/szkolenia/{r["id"]}/edycja">Edytuj</a>'
+                    f'<a class="btn small secondary" href="/admin/szkolenia/{r["id"]}/edycja?powrot=%2Fkarta">Edytuj</a>'
                     f'<form class="inline" method="post" action="/admin/szkolenia/{r["id"]}/usun" '
                     f'onsubmit="return confirm(\'Usunąć to szkolenie razem z oceną?\')">'
                     f'<input type="hidden" name="csrf" value="{esc(csrf)}">'
@@ -220,6 +236,31 @@ def _karta_rows_html(rows, is_admin, csrf, show_actions=True):
   {action_cell}
 </tr>""")
     return "\n".join(out)
+
+
+def _remarks_select(field_id, current="", form_attr="", required=True):
+    current = (current or "").strip()
+    legacy = {
+        "wewnętrzne": "Szkolenie wewnętrzne",
+        "wewnetrzne": "Szkolenie wewnętrzne",
+        "zewnętrzne": "Szkolenie zewnętrzne",
+        "zewnetrzne": "Szkolenie zewnętrzne",
+    }
+    selected_value = legacy.get(current.casefold(), current)
+    options = []
+    if not selected_value:
+        options.append('<option value="">Wybierz...</option>')
+    for value in TRAINING_TYPES:
+        selected = " selected" if selected_value == value else ""
+        options.append(f'<option value="{esc(value)}"{selected}>{esc(value)}</option>')
+    if selected_value and selected_value not in TRAINING_TYPES:
+        options.append(f'<option value="{esc(selected_value)}" selected>{esc(selected_value)}</option>')
+    attrs = f' id="{field_id}" name="uwagi"'
+    if form_attr:
+        attrs += f' form="{form_attr}"'
+    if required:
+        attrs += " required"
+    return f'<select{attrs}>{"".join(options)}</select>'
 
 
 def _karta_table(rows, is_admin, csrf, next_lp=None, show_actions=True):
@@ -238,7 +279,7 @@ def _karta_table(rows, is_admin, csrf, next_lp=None, show_actions=True):
     </div>
   </td>
   <td><input type="text" name="temat" form="form-dodaj" placeholder="Temat szkolenia"></td>
-  <td><input type="text" name="uwagi" form="form-dodaj" placeholder="zewnętrzne / wewnętrzne"></td>
+  <td>{_remarks_select('uwagi-karta', form_attr='form-dodaj')}</td>
   {action_th and '<td class="noborder"></td>'}
 </tr>
 <tr class="no-print">
@@ -250,7 +291,7 @@ def _karta_table(rows, is_admin, csrf, next_lp=None, show_actions=True):
     return f"""<table class="doc-table">
   <thead>
     <tr>
-      <th style="width:14mm">L.P</th>
+      <th style="width:14mm">Lp.</th>
       <th style="width:36mm">Data</th>
       <th>Temat szkolenia</th>
       <th style="width:56mm">Uwagi szkolenie zewnętrzne/wewnętrzne</th>
@@ -268,6 +309,13 @@ def _doc_header(name_display):
     return f"""<h1>KARTA SZKOLEŃ</h1>
 <div class="name-line">Imię i nazwisko<span class="tab"></span><span class="name-value">{esc(name_display)}</span></div>
 <div class="gap"></div>"""
+
+
+def _doc_meta(code, issue_line):
+    return (f'<div class="doc-meta">'
+            f'<input type="text" aria-label="Numer dokumentu" value="{esc(code)}">'
+            f'<input type="text" aria-label="Data wydania" value="{esc(issue_line)}">'
+            f'</div>')
 
 
 def karta_page(user, rows, next_lp, csrf, flash=None):
@@ -292,13 +340,14 @@ function zKalendarza(el) {{
     return layout("Karta szkoleń", user, body, csrf, flash)
 
 
-def karta_print(user, rows, csrf=""):
+def karta_print(user, rows, csrf="", back_url="/karta"):
     body = f"""<div class="doc">
+{_doc_meta('ZDPO/03/04', 'Data wydania 2014-06-30')}
 {_doc_header(user['display_name'])}
 {_karta_table(rows, False, '', None, show_actions=False)}
 </div>
 <div class="doc-actions no-print">
-  <a class="btn secondary" href="/karta">Wróć</a>
+  <a class="btn secondary" href="{esc(back_url)}">Wróć</a>
   <button type="button" onclick="window.print()">Drukuj</button>
 </div>"""
     return layout("Karta szkoleń — wydruk", user, body, csrf)
@@ -372,7 +421,7 @@ def _ocena_doc(tr, ev, submitted, locked):
 <table class="doc-table">
   <thead>
     <tr>
-      <th style="width:14mm">LP.</th>
+      <th style="width:14mm">Lp.</th>
       <th>Kryteria Oceny</th>
       <th style="width:70mm">Skala punktacji</th>
     </tr>
@@ -402,12 +451,16 @@ function wybierz(btn) {
 </script>"""
 
 
-def ocena_page(user, tr, ev, csrf, locked, flash=None, submitted=None):
+def ocena_page(user, tr, ev, csrf, locked, flash=None, submitted=None, back_url="/karta"):
+    back_label = ("Wróć do panelu" if urllib.parse.urlsplit(back_url).path == "/admin/szkolenia"
+                  else "Wróć do karty")
+    powrot = urllib.parse.quote(back_url, safe="")
+    print_url = f"/druk/ocena/{tr['id']}?powrot={powrot}"
     if locked:
         body = f"""<div class="doc">{_ocena_doc(tr, ev, None, True)}</div>
 <div class="doc-actions no-print">
-  <a class="btn secondary" href="/karta">Wróć do karty</a>
-  <a class="btn" href="/druk/ocena/{tr['id']}">Drukuj ocenę (A4)</a>
+  <a class="btn secondary" href="{esc(back_url)}">{back_label}</a>
+  <a class="btn" href="{print_url}">Drukuj ocenę (A4)</a>
 </div>"""
     else:
         info = ""
@@ -416,20 +469,24 @@ def ocena_page(user, tr, ev, csrf, locked, flash=None, submitted=None):
                     'poprawić i zapisać ponownie.</div>')
         body = f"""<form method="post" action="/ocena/{tr['id']}">
   <input type="hidden" name="csrf" value="{esc(csrf)}">
+  <input type="hidden" name="powrot" value="{esc(back_url)}">
   <div class="doc">{_ocena_doc(tr, ev, submitted, False)}</div>
   <div class="doc-actions no-print">
-    <a class="btn secondary" href="/karta">Wróć do karty</a>
-    {f'<a class="btn secondary" href="/druk/ocena/{tr["id"]}">Drukuj ocenę (A4)</a>' if ev is not None else ''}
+    <a class="btn secondary" href="{esc(back_url)}">{back_label}</a>
+    {f'<a class="btn secondary" href="{print_url}">Drukuj ocenę (A4)</a>' if ev is not None else ''}
     <button type="submit">Zapisz</button>
   </div>
 </form>{_OCENA_JS}"""
     return layout("Ocena szkolenia", user, body, csrf, flash)
 
 
-def ocena_print(user, tr, ev, csrf=""):
-    body = f"""<div class="doc">{_ocena_doc(tr, ev, None, True)}</div>
+def ocena_print(user, tr, ev, csrf="", back_url="/karta"):
+    powrot = urllib.parse.quote(back_url, safe="")
+    body = f"""<div class="doc">
+{_doc_meta('ZDPO/03/09', 'Data wydania: 2022-05-06')}
+{_ocena_doc(tr, ev, None, True)}</div>
 <div class="doc-actions no-print">
-  <a class="btn secondary" href="/ocena/{tr['id']}">Wróć</a>
+  <a class="btn secondary" href="/ocena/{tr['id']}?powrot={powrot}">Wróć</a>
   <button type="button" onclick="window.print()">Drukuj</button>
 </div>"""
     return layout("Ocena szkolenia — wydruk", user, body, csrf)
@@ -555,7 +612,46 @@ def user_edit_page(user, target, csrf, flash=None):
 # --------------------------------------------------------------------------- #
 #  Panel administratora — szkolenia
 # --------------------------------------------------------------------------- #
+def _user_filter_table(title, table_id, users, selected_ids):
+    rows = []
+    for u in users:
+        checked = u["id"] in selected_ids
+        row_class = ' class="selected"' if checked else ""
+        checked_attr = " checked" if checked else ""
+        checkbox_id = f"filtr-{table_id}-{u['id']}"
+        status = "aktywne" if u["active"] else "nieaktywne"
+        rows.append(f"""<tr{row_class}>
+  <td class="center"><input type="checkbox" id="{checkbox_id}" name="uzytkownicy" value="{u['id']}"{checked_attr}></td>
+  <td><label for="{checkbox_id}">{esc(u['display_name'])}</label></td>
+  <td>{esc(u['login'])}</td>
+  <td>{status}</td>
+</tr>""")
+    if not rows:
+        rows.append('<tr><td colspan="4" class="center">Brak kont w tej grupie.</td></tr>')
+    return f"""<div class="user-filter-table">
+  <h2>{esc(title)}</h2>
+  <table id="{table_id}">
+    <thead><tr>
+      <th>Wybierz</th><th>Imię i nazwisko</th><th>Login</th><th>Status</th>
+    </tr></thead>
+    <tbody>{''.join(rows)}</tbody>
+  </table>
+</div>"""
+
+
 def trainings_page(user, rows, filters, csrf, flash=None, users=(), preselect=None):
+    back_query = {k: v for k, v in filters.items() if v}
+    back_url = "/admin/szkolenia"
+    if back_query:
+        back_url += "?" + urllib.parse.urlencode(back_query, doseq=True)
+    powrot = urllib.parse.quote(back_url, safe="")
+    selected_users = set(filters.get("uzytkownicy", []))
+    admin_users = [u for u in users if u["role"] == "admin"]
+    regular_users = [u for u in users if u["role"] == "user"]
+    user_filters = (
+        _user_filter_table("Administratorzy", "filtry-administratorzy", admin_users, selected_users)
+        + _user_filter_table("Użytkownicy", "filtry-uzytkownicy", regular_users, selected_users)
+    )
     trs = []
     for r in rows:
         ocena = ("brak" if r["eval_total"] is None
@@ -569,9 +665,9 @@ def trainings_page(user, rows, filters, csrf, flash=None, users=(), preselect=No
   <td>{esc(r['remarks'])}</td>
   <td class="center">{ocena}</td>
   <td class="actions">
-    <a class="btn small" href="/ocena/{r['id']}">OCENA</a>
-    <a class="btn small secondary" href="/admin/szkolenia/{r['id']}/edycja">Edytuj</a>
-    <a class="btn small secondary" href="/druk/karta?konto={r['user_id']}">Karta</a>
+    <a class="btn small" href="/ocena/{r['id']}?powrot={powrot}">OCENA</a>
+    <a class="btn small secondary" href="/admin/szkolenia/{r['id']}/edycja?powrot={powrot}">Edytuj</a>
+    <a class="btn small secondary" href="/druk/karta?konto={r['user_id']}&amp;powrot={powrot}">Karta</a>
     <form class="inline" method="post" action="/admin/szkolenia/{r['id']}/usun"
           onsubmit="return confirm('Usunąć to szkolenie razem z oceną?')">
       <input type="hidden" name="csrf" value="{esc(csrf)}">
@@ -590,7 +686,7 @@ def trainings_page(user, rows, filters, csrf, flash=None, users=(), preselect=No
     add_card = f"""<div class="card">
   <h2>Dodaj szkolenie dla użytkownika</h2>
   <p class="hint">Rekord trafi do karty wybranego użytkownika — tak, jakby wstawił go on sam.
-     Numer L.P. nadaje się automatycznie.</p>
+     Numer Lp. nadaje się automatycznie.</p>
   <form method="post" action="/admin/szkolenia/nowe">
     <input type="hidden" name="csrf" value="{esc(csrf)}">
     <div class="grid2">
@@ -614,7 +710,7 @@ def trainings_page(user, rows, filters, csrf, flash=None, users=(), preselect=No
       </div>
       <div class="field">
         <label for="d-uwagi">Uwagi (szkolenie zewnętrzne/wewnętrzne)</label>
-        <input type="text" id="d-uwagi" name="uwagi" placeholder="zewnętrzne / wewnętrzne">
+        {_remarks_select('d-uwagi')}
       </div>
     </div>
     <button type="submit">Dodaj szkolenie</button>
@@ -623,6 +719,12 @@ def trainings_page(user, rows, filters, csrf, flash=None, users=(), preselect=No
     body = f"""<div class="card">
   <h1>Szkolenia wszystkich użytkowników</h1>
   <form method="get" action="/admin/szkolenia" style="margin-bottom:14px">
+    <p class="hint" style="margin-top:0;margin-bottom:8px">
+      Zaznacz jedną lub więcej osób, aby filtrować szkolenia. Brak zaznaczenia oznacza wszystkich użytkowników.
+    </p>
+    <div class="user-filters">
+      {user_filters}
+    </div>
     <div class="grid2">
       <div class="field">
         <label for="f-konto">Filtr: konto (login)</label>
@@ -640,7 +742,7 @@ def trainings_page(user, rows, filters, csrf, flash=None, users=(), preselect=No
   </form>
   <table>
     <thead><tr>
-      <th>L.P</th><th>Konto (login)</th><th>Nazwa wyświetlana</th><th>Data</th>
+      <th>Lp.</th><th>Konto (login)</th><th>Nazwa wyświetlana</th><th>Data</th>
       <th>Temat szkolenia</th><th>Uwagi</th><th>Ocena</th><th>Akcje</th>
     </tr></thead>
     <tbody>{''.join(trs)}{empty}</tbody>
@@ -650,12 +752,13 @@ def trainings_page(user, rows, filters, csrf, flash=None, users=(), preselect=No
     return layout("Szkolenia", user, body, csrf, flash)
 
 
-def training_edit_page(user, tr, csrf, flash=None):
+def training_edit_page(user, tr, csrf, flash=None, back_url="/admin/szkolenia"):
     body = f"""<div class="card">
   <h1>Edycja szkolenia</h1>
-  <p class="hint">Konto: <b>{esc(tr['login'])}</b> — {esc(tr['display_name'])}, L.P {tr['lp']}</p>
+  <p class="hint">Konto: <b>{esc(tr['login'])}</b> — {esc(tr['display_name'])}, Lp. {tr['lp']}</p>
   <form method="post" action="/admin/szkolenia/{tr['id']}/edycja">
     <input type="hidden" name="csrf" value="{esc(csrf)}">
+    <input type="hidden" name="powrot" value="{esc(back_url)}">
     <div class="field">
       <label for="t-data">Data szkolenia (DD.MM.RRRR)</label>
       <input type="text" id="t-data" name="data" value="{esc(tr['date'])}" required>
@@ -670,10 +773,10 @@ def training_edit_page(user, tr, csrf, flash=None):
     </div>
     <div class="field">
       <label for="t-uwagi">Uwagi (szkolenie zewnętrzne/wewnętrzne)</label>
-      <input type="text" id="t-uwagi" name="uwagi" value="{esc(tr['remarks'])}">
+      {_remarks_select('t-uwagi', tr['remarks'])}
     </div>
     <button type="submit">Zapisz zmiany</button>
-    <a class="btn secondary" href="/admin/szkolenia">Anuluj</a>
+    <a class="btn secondary" href="{esc(back_url)}">Anuluj</a>
   </form>
 </div>"""
     return layout("Edycja szkolenia", user, body, csrf, flash)
