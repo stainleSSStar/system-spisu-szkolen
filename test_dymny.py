@@ -502,6 +502,86 @@ def main():
     check("po ponownym włączeniu karty użytkownik znowu ma dostęp",
           st == 200 and "KARTA SZKOLEŃ" in html)
 
+    print("== administrator: edycja własnego konta ==")
+    st, _, html = ad.request("GET", "/admin/uzytkownicy/1/edycja")
+    check("administrator może edytować własną rolę i status",
+          'id="e-rola" name="rola" disabled' not in html
+          and 'id="e-aktywne" name="aktywne" disabled' not in html)
+    check("administrator może ukryć własną kartę szkoleń",
+          'name="hide_karta" value="1" disabled' not in html)
+    csrf = ad.csrf(html)
+    st, loc, html = ad.request(
+        "POST", "/admin/uzytkownicy/1/edycja",
+        {"csrf": csrf, "login": "admin", "nazwa": "Administrator Systemu",
+         "rola": "admin", "aktywne": "1", "haslo": "", "hide_karta": "1"})
+    check("administrator zapisuje ukrycie własnej karty", "Zmiany zostały zapisane" in html)
+    check("po ukryciu własnej karty administrator nadal ma panel",
+          st == 200 and "Panel użytkowników" in html and 'href="/karta"' not in html)
+    st, _, _ = ad.request("GET", "/karta", follow=False)
+    check("administrator z ukrytą własną kartą nie otworzy /karta (403)", st == 403, st)
+
+    st, _, html = ad.request("GET", "/admin/uzytkownicy/1/edycja")
+    csrf = ad.csrf(html)
+    ad.request("POST", "/admin/uzytkownicy/1/edycja",
+               {"csrf": csrf, "login": "admin", "nazwa": "Administrator Systemu",
+                "rola": "admin", "aktywne": "1", "haslo": ""})
+    st, _, html = ad.request("GET", "/karta")
+    check("administrator może ponownie włączyć własną kartę",
+          st == 200 and "KARTA SZKOLEŃ" in html)
+
+    st, _, html = ad.request("GET", "/admin/uzytkownicy/1/edycja")
+    csrf = ad.csrf(html)
+    st, loc, html = ad.request(
+        "POST", "/admin/uzytkownicy/1/edycja",
+        {"csrf": csrf, "login": "admin", "nazwa": "Administrator Systemu",
+         "rola": "user", "aktywne": "1", "haslo": ""})
+    check("ostatni aktywny administrator nie może się zdegradować",
+          "To jedyne aktywne konto administratora" in html)
+    st, _, _ = ad.request("GET", "/admin/uzytkownicy")
+    check("administrator pozostaje zalogowany po zablokowanej zmianie", st == 200, st)
+
+    st, _, html = ad.request("GET", "/admin/uzytkownicy/4/edycja")
+    csrf = ad.csrf(html)
+    ad.request("POST", "/admin/uzytkownicy/4/edycja",
+               {"csrf": csrf, "login": "test.osoba", "nazwa": "Test Osoba",
+                "rola": "admin", "aktywne": "1", "haslo": ""})
+
+    st, _, html = ad.request("GET", "/admin/uzytkownicy/1/edycja")
+    csrf = ad.csrf(html)
+    st, loc, _ = ad.request(
+        "POST", "/admin/uzytkownicy/1/edycja",
+        {"csrf": csrf, "login": "admin", "nazwa": "Administrator Systemu",
+         "rola": "admin", "aktywne": "0", "haslo": ""}, follow=False)
+    check("administrator może dezaktywować własne konto gdy jest inny admin", st == 303, st)
+    check("po dezaktywacji własnego konta przekierowanie prowadzi do strony głównej",
+          urllib.parse.urlsplit(loc).path == "/", loc)
+    st, loc, _ = ad.request("GET", "/admin/uzytkownicy", follow=False)
+    check("sesja administratora po dezaktywacji własnego konta jest unieważniona",
+          (st, loc) == (303, "/login"), (st, loc))
+
+    other_admin = Client()
+    check("inny administrator może zalogować się po dezaktywacji",
+          other_admin.login("test.osoba", "abc123") == "/admin/uzytkownicy")
+    st, _, html = other_admin.request("GET", "/admin/uzytkownicy/1/edycja")
+    other_admin.request("POST", "/admin/uzytkownicy/1/edycja",
+                        {"csrf": other_admin.csrf(html), "login": "admin",
+                         "nazwa": "Administrator Systemu", "rola": "admin",
+                         "aktywne": "1", "haslo": ""})
+    check("administrator może zalogować się ponownie po reaktywacji",
+          ad.login("admin", "admin123") == "/admin/uzytkownicy")
+
+    st, _, html = ad.request("GET", "/admin/uzytkownicy/1/edycja")
+    csrf = ad.csrf(html)
+    st, loc, _ = ad.request(
+        "POST", "/admin/uzytkownicy/1/edycja",
+        {"csrf": csrf, "login": "admin", "nazwa": "Administrator Systemu",
+         "rola": "user", "aktywne": "1", "haslo": ""}, follow=False)
+    check("administrator może się zdegradować gdy jest inny aktywny admin", st == 303, st)
+    check("po samodeminizacji przekierowanie prowadzi do strony głównej",
+          urllib.parse.urlsplit(loc).path == "/", loc)
+    st, _, html = ad.request("GET", "/karta")
+    check("po samodeminizacji konto nadal korzysta z aplikacji", st == 200, st)
+
     print("== wylogowanie ==")
     st, _, html = u.request("GET", "/karta")
     st, loc, _ = u.request("POST", "/wyloguj", {"csrf": u.csrf(html)}, follow=False)

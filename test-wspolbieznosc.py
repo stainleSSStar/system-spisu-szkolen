@@ -111,6 +111,51 @@ def main():
         print(f"OK   każdy z {len(USERS)} pracowników ma {WRITES_PER_USER} rekordów "
               f"z numeracją 1..{WRITES_PER_USER} bez duplikatów")
 
+    print("== ochrona ostatniego administratora ==")
+    st, _, html = ad.request("GET", "/admin/uzytkownicy")
+    ad.request("POST", "/admin/uzytkownicy/nowy",
+               {"csrf": ad.csrf(html), "login": "admin_race_b", "nazwa": "Admin Race B",
+                "haslo": "admin123", "rola": "admin"})
+    st, _, html = ad.request("GET", "/admin/uzytkownicy")
+    uid_b = int(re.search(r'admin_race_b.*?/admin/uzytkownicy/(\d+)/edycja', html, re.S).group(1))
+    b = Client()
+    b.request("POST", "/login", {"login": "admin_race_b", "haslo": "admin123"}, follow=False)
+    _, _, html_ad = ad.request("GET", "/admin/uzytkownicy/1/edycja")
+    _, _, html_b = b.request("GET", f"/admin/uzytkownicy/{uid_b}/edycja")
+
+    race_start = threading.Barrier(2)
+    race_results = []
+    race_lock = threading.Lock()
+
+    def demote(client, uid, token):
+        try:
+            race_start.wait()
+            st, loc, raw = client.request(
+                "POST", f"/admin/uzytkownicy/{uid}/edycja",
+                {"csrf": token, "login": "admin" if uid == 1 else "admin_race_b",
+                 "nazwa": "Administrator Systemu" if uid == 1 else "Admin Race B",
+                 "rola": "user", "aktywne": "1", "haslo": ""}, follow=False)
+            result = (uid, st, loc, raw)
+        except Exception as exc:
+            result = (uid, 0, "", f"EXCEPTION: {type(exc).__name__}: {exc}")
+        with race_lock:
+            race_results.append(result)
+
+    race_threads = [
+        threading.Thread(target=demote, args=(ad, 1, ad.csrf(html_ad))),
+        threading.Thread(target=demote, args=(b, uid_b, b.csrf(html_b))),
+    ]
+    for t in race_threads:
+        t.start()
+    for t in race_threads:
+        t.join()
+
+    active_admins_left = sum(
+        1 for c in (ad, b) if c.request("GET", "/admin/uzytkownicy", follow=False)[0] == 200)
+    print(f"Aktywni administratorzy po równoczesnej demizacji: {active_admins_left}")
+    if active_admins_left != 1:
+        problemy.append(("last-admin race", active_admins_left, race_results))
+
     return 0 if len(results) == expected and ok == expected and not bledy and not problemy else 1
 
 

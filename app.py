@@ -534,10 +534,10 @@ def admin_user_edit_form(ctx, uid):
 @route("POST", r"/admin/uzytkownicy/(\d+)/edycja")
 def admin_user_edit_save(ctx, uid):
     require_admin(ctx)
+    ctx.db.execute("BEGIN IMMEDIATE")
     target = ctx.db.execute("SELECT * FROM users WHERE id = ?", (int(uid),)).fetchone()
     if target is None:
         raise HttpError(404, "Nie znaleziono takiego konta.")
-    same = target["id"] == ctx.user["id"]
     login_ = ctx.form.get("login", "").strip()
     nazwa = ctx.form.get("nazwa", "").strip()
     haslo = ctx.form.get("haslo", "")
@@ -549,21 +549,17 @@ def admin_user_edit_save(ctx, uid):
     if clash:
         return W.user_edit_page(ctx.user, target, ctx.csrf,
                                 ("err", f"Login „{login_}” jest już zajęty."))
-    rola = target["role"]
-    aktywne = target["active"]
-    hide_karta = target["hide_karta"]
-    if not same:
-        rola = ctx.form.get("rola", rola)
-        if rola not in ("user", "admin"):
-            rola = target["role"]
-        aktywne = 1 if ctx.form.get("aktywne", "1") == "1" else 0
-        hide_karta = 1 if ctx.form.get("hide_karta") == "1" else 0
-        if target["role"] == "admin" and target["active"] and (rola != "admin" or not aktywne):
-            if active_admins(ctx.db) <= 1:
-                return W.user_edit_page(
-                    ctx.user, target, ctx.csrf,
-                    ("err", "To jedyne aktywne konto administratora — nie można go zdegradować "
-                            "ani dezaktywować."))
+    rola = ctx.form.get("rola", target["role"])
+    if rola not in ("user", "admin"):
+        rola = target["role"]
+    aktywne = 1 if ctx.form.get("aktywne", "1") == "1" else 0
+    hide_karta = 1 if ctx.form.get("hide_karta") == "1" else 0
+    if target["role"] == "admin" and target["active"] and (rola != "admin" or not aktywne):
+        if active_admins(ctx.db) <= 1:
+            return W.user_edit_page(
+                ctx.user, target, ctx.csrf,
+                ("err", "To jedyne aktywne konto administratora — nie można go zdegradować "
+                        "ani dezaktywować."))
     if haslo and len(haslo) < MIN_PASSWORD:
         return W.user_edit_page(ctx.user, target, ctx.csrf,
                                 ("err", f"Hasło musi mieć co najmniej {MIN_PASSWORD} znaków."))
@@ -576,7 +572,10 @@ def admin_user_edit_save(ctx, uid):
     if not aktywne:
         ctx.db.execute("DELETE FROM sessions WHERE user_id = ?", (target["id"],))
     ctx.db.commit()
-    prg("/admin/uzytkownicy", ok="zmieniono")
+    redirect_to = "/admin/uzytkownicy"
+    if target["id"] == ctx.user["id"] and (rola != "admin" or not aktywne):
+        redirect_to = "/"
+    prg(redirect_to, ok="zmieniono")
 
 
 @route("POST", r"/admin/uzytkownicy/(\d+)/usun")

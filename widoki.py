@@ -574,18 +574,11 @@ def users_page(user, users, csrf, flash=None):
 
 
 def user_edit_page(user, target, csrf, flash=None):
-    same = target["id"] == user["id"]
-    note = ""
-    if same:
-        note = ('<div class="msg err">To Twoje własne konto — nie możesz zmienić sobie roli, '
-                'statusu ani widoczności karty szkoleń.</div>')
     rola_user = " selected" if target["role"] == "user" else ""
     rola_admin = " selected" if target["role"] == "admin" else ""
     hide_karta_checked = " checked" if target["hide_karta"] else ""
-    hide_karta_disabled = " disabled" if same else ""
     body = f"""<div class="card">
   <h1>Edycja konta: {esc(target['login'])}</h1>
-  {note}
   <form method="post" action="/admin/uzytkownicy/{target['id']}/edycja">
     <input type="hidden" name="csrf" value="{esc(csrf)}">
     <div class="grid2">
@@ -599,21 +592,21 @@ def user_edit_page(user, target, csrf, flash=None):
       </div>
       <div class="field">
         <label for="e-rola">Rola</label>
-        <select id="e-rola" name="rola"{' disabled' if same else ''}>
+        <select id="e-rola" name="rola">
           <option value="user"{rola_user}>użytkownik</option>
           <option value="admin"{rola_admin}>administrator</option>
         </select>
       </div>
       <div class="field">
         <label for="e-aktywne">Status</label>
-        <select id="e-aktywne" name="aktywne"{' disabled' if same else ''}>
+        <select id="e-aktywne" name="aktywne">
           <option value="1"{' selected' if target['active'] else ''}>aktywne</option>
           <option value="0"{' selected' if not target['active'] else ''}>nieaktywne</option>
         </select>
       </div>
       <div class="field">
         <label style="display:flex;align-items:center;gap:8px;color:var(--ink);margin-top:28px">
-          <input type="checkbox" id="e-hide-karta" name="hide_karta" value="1"{hide_karta_checked}{hide_karta_disabled}>
+          <input type="checkbox" id="e-hide-karta" name="hide_karta" value="1"{hide_karta_checked}>
           Ukryj kartę szkoleń
         </label>
         <div class="hint">Użytkownik nie zobaczy linku „Karta szkoleń” i nie uzyska dostępu do swojego panelu karty.</div>
