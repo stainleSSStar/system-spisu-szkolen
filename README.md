@@ -139,12 +139,13 @@ To jedyne konto, jakie jest w programie na początku — konta pracowników zak�
 - **Karta szkoleń** — pracownik wpisuje datę (ręcznie albo z kalendarza), temat i wybiera rodzaj szkolenia: wewnętrzne lub zewnętrzne.
   Numeracja Lp. nadaje się sama. Po zapisaniu wiersza nie da się go już zmienić ani usunąć.
 - **Ocena szkolenia** — po zapisaniu wiersza pojawia się podświetlony przycisk **OCENA**.
-  Wypełnia się 6 kryteriów w skali 1–5, suma liczy się sama, a podpis jest opcjonalny.
+  Wypełnia się 4 kryteria w skali 1–5, suma liczy się sama, a podpis jest opcjonalny.
 - **Wydruk A4** — kartę i ocenę można wydrukować (*Drukuj kartę (A4)* / *Drukuj ocenę (A4)*).
   Przed drukiem można edytować numer dokumentu i datę wydania wyświetlane w prawym górnym rogu.
 - **Panel administratora** — zakładanie kont, ustawianie haseł, podgląd i edycja szkoleń
   wszystkich pracowników (z filtrowaniem po loginie i nazwisku oraz wielokrotnym wyborem
   użytkowników z tabel administratorów i zwykłych użytkowników), dodawanie szkolenia za pracownika.
+  W edycji konta można także ukryć danemu użytkownikowi panel **Karta szkoleń**.
 
 ## Jak zatrzymać program
 

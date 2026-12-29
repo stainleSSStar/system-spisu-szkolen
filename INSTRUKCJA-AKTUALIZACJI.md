@@ -245,7 +245,7 @@ Zaloguj się kontem administratora i sprawdź:
 1. czy widzisz **Szkolenia wszystkich użytkowników**;
 2. czy na górze są dwie tabele: **Administratorzy** i **Użytkownicy**;
 3. czy możesz zaznaczyć kilka osób i kliknąć **Filtruj**;
-4. czy w Karcie Szkoleń działa lista **Szkolenie wewnętrzne / Szkolenie zewnętrzne**;
+4. czy w Karcie Szkoleń działa lista **Wewnętrzne / Zewnętrzne**;
 5. czy w wydrukach A4 w prawym górnym rogu są edytowalne numery ZDPO.
 
 ---

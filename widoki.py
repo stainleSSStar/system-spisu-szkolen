@@ -14,8 +14,8 @@ CRITERIA = [
 ]
 MAX_SCORE = 20
 TRAINING_TYPES = (
-    "Szkolenie wewnętrzne",
-    "Szkolenie zewnętrzne",
+    "Wewnętrzne",
+    "Zewnętrzne",
 )
 NOTE = ("Oceny szkolenia dokonuje uczestnik szkolenia zewnętrznego "
         "organizowanego w innych jednostkach organizacyjnych.")
@@ -43,6 +43,7 @@ th,td { border:1px solid #8a8a8a; padding:6px 8px; text-align:left; vertical-ali
 th { background:#eef1f4; }
 input[type=text], input[type=password], input[type=date], select {
   padding:6px 8px; border:1px solid #9aa; border-radius:5px; font-size:14px; width:100%; background:#fff; }
+input[type=checkbox] { width:auto; }
 input.input-data { font-size:13px; padding:6px 5px; }
 button, .btn { background:#1565c0; color:#fff; border:0; border-radius:6px; padding:8px 14px;
   font-size:14px; cursor:pointer; text-decoration:none; display:inline-block; }
@@ -142,7 +143,9 @@ def layout(title, user, body, csrf="", flash=None):
     nav = ""
     if user:
         admin = user["role"] == "admin"
-        links = ['<a href="/karta">Karta szkoleń</a>']
+        links = []
+        if not user["hide_karta"]:
+            links.append('<a href="/karta">Karta szkoleń</a>')
         if admin:
             links.append('<a href="/admin/uzytkownicy">Użytkownicy</a>')
             links.append('<a href="/admin/szkolenia">Szkolenia</a>')
@@ -204,6 +207,14 @@ def login_page(error=None):
     return layout("Logowanie", None, body)
 
 
+def no_karta_page(user, csrf=""):
+    body = """<div class="card">
+  <h1>Karta szkoleń jest niedostępna</h1>
+  <p>Twoje konto nie ma przypisanej karty szkoleń. Skontaktuj się z administratorem.</p>
+</div>"""
+    return layout("Karta szkoleń niedostępna", user, body, csrf)
+
+
 # --------------------------------------------------------------------------- #
 #  Karta Szkoleń
 # --------------------------------------------------------------------------- #
@@ -241,10 +252,12 @@ def _karta_rows_html(rows, is_admin, csrf, show_actions=True):
 def _remarks_select(field_id, current="", form_attr="", required=True):
     current = (current or "").strip()
     legacy = {
-        "wewnętrzne": "Szkolenie wewnętrzne",
-        "wewnetrzne": "Szkolenie wewnętrzne",
-        "zewnętrzne": "Szkolenie zewnętrzne",
-        "zewnetrzne": "Szkolenie zewnętrzne",
+        "wewnętrzne": "Wewnętrzne",
+        "wewnetrzne": "Wewnętrzne",
+        "szkolenie wewnętrzne": "Wewnętrzne",
+        "zewnętrzne": "Zewnętrzne",
+        "zewnetrzne": "Zewnętrzne",
+        "szkolenie zewnętrzne": "Zewnętrzne",
     }
     selected_value = legacy.get(current.casefold(), current)
     options = []
@@ -564,10 +577,12 @@ def user_edit_page(user, target, csrf, flash=None):
     same = target["id"] == user["id"]
     note = ""
     if same:
-        note = ('<div class="msg err">To Twoje własne konto — nie możesz zmienić sobie roli '
-                'ani je dezaktywować.</div>')
+        note = ('<div class="msg err">To Twoje własne konto — nie możesz zmienić sobie roli, '
+                'statusu ani widoczności karty szkoleń.</div>')
     rola_user = " selected" if target["role"] == "user" else ""
     rola_admin = " selected" if target["role"] == "admin" else ""
+    hide_karta_checked = " checked" if target["hide_karta"] else ""
+    hide_karta_disabled = " disabled" if same else ""
     body = f"""<div class="card">
   <h1>Edycja konta: {esc(target['login'])}</h1>
   {note}
@@ -595,6 +610,13 @@ def user_edit_page(user, target, csrf, flash=None):
           <option value="1"{' selected' if target['active'] else ''}>aktywne</option>
           <option value="0"{' selected' if not target['active'] else ''}>nieaktywne</option>
         </select>
+      </div>
+      <div class="field">
+        <label style="display:flex;align-items:center;gap:8px;color:var(--ink);margin-top:28px">
+          <input type="checkbox" id="e-hide-karta" name="hide_karta" value="1"{hide_karta_checked}{hide_karta_disabled}>
+          Ukryj kartę szkoleń
+        </label>
+        <div class="hint">Użytkownik nie zobaczy linku „Karta szkoleń” i nie uzyska dostępu do swojego panelu karty.</div>
       </div>
     </div>
     <div class="field">

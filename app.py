@@ -45,6 +45,7 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash TEXT NOT NULL,
   role          TEXT NOT NULL CHECK (role IN ('user','admin')),
   active        INTEGER NOT NULL DEFAULT 1,
+  hide_karta    INTEGER NOT NULL DEFAULT 0,
   lp_seq        INTEGER NOT NULL DEFAULT 1,
   created_at    TEXT NOT NULL
 );
@@ -140,7 +141,11 @@ def is_admin(user):
 
 
 def home_url(user):
-    return "/admin/uzytkownicy" if is_admin(user) else "/karta"
+    if is_admin(user):
+        return "/admin/uzytkownicy"
+    if user["hide_karta"]:
+        return "/"
+    return "/karta"
 
 
 def safe_return_path(value, default):
@@ -221,6 +226,12 @@ def require_admin(ctx):
         raise HttpError(403, "Ta strona jest dostępna tylko dla administratora.")
 
 
+def require_karta_access(ctx):
+    require_user(ctx)
+    if ctx.user["hide_karta"]:
+        raise HttpError(403, "Twoje konto nie ma dostępu do karty szkoleń.")
+
+
 def load_training(db, training_id):
     return db.execute(
         """SELECT t.*, u.login, u.display_name
@@ -234,6 +245,8 @@ def require_training_access(ctx, training_id):
         raise HttpError(404, "Nie znaleziono takiego szkolenia.")
     if tr["user_id"] != ctx.user["id"] and not is_admin(ctx.user):
         raise HttpError(403, "Nie masz dostępu do tego szkolenia.")
+    if tr["user_id"] == ctx.user["id"] and ctx.user["hide_karta"]:
+        raise HttpError(403, "Twoje konto nie ma dostępu do karty szkoleń.")
     return tr
 
 
@@ -286,6 +299,8 @@ def route(method, pattern):
 @route("GET", r"/")
 def home(ctx):
     require_user(ctx)
+    if not is_admin(ctx.user) and ctx.user["hide_karta"]:
+        return W.no_karta_page(ctx.user, ctx.csrf)
     raise Redirect(home_url(ctx.user))
 
 
@@ -330,7 +345,7 @@ def logout(ctx):
 # ---- Karta Szkoleń --------------------------------------------------------- #
 @route("GET", r"/karta")
 def karta(ctx):
-    require_user(ctx)
+    require_karta_access(ctx)
     rows = karta_rows(ctx.db, ctx.user["id"])
     return W.karta_page(ctx.user, rows, next_lp(ctx.db, ctx.user["id"]),
                         ctx.csrf, ctx.flash())
@@ -338,7 +353,7 @@ def karta(ctx):
 
 @route("POST", r"/karta/dodaj")
 def karta_dodaj(ctx):
-    require_user(ctx)
+    require_karta_access(ctx)
     date = norm_date(ctx.form.get("data", ""))
     topic = ctx.form.get("temat", "").strip()
     remarks = ctx.form.get("uwagi", "").strip()
@@ -370,6 +385,8 @@ def druk_karta(ctx):
         target = ctx.db.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
         if target is None:
             raise HttpError(404, "Nie znaleziono takiego konta.")
+    else:
+        require_karta_access(ctx)
     rows = karta_rows(ctx.db, target["id"])
     default_back = "/admin/szkolenia" if konto else "/karta"
     back_url = safe_return_path(ctx.q("powrot"), default_back)
@@ -534,11 +551,13 @@ def admin_user_edit_save(ctx, uid):
                                 ("err", f"Login „{login_}” jest już zajęty."))
     rola = target["role"]
     aktywne = target["active"]
+    hide_karta = target["hide_karta"]
     if not same:
         rola = ctx.form.get("rola", rola)
         if rola not in ("user", "admin"):
             rola = target["role"]
         aktywne = 1 if ctx.form.get("aktywne", "1") == "1" else 0
+        hide_karta = 1 if ctx.form.get("hide_karta") == "1" else 0
         if target["role"] == "admin" and target["active"] and (rola != "admin" or not aktywne):
             if active_admins(ctx.db) <= 1:
                 return W.user_edit_page(
@@ -549,8 +568,8 @@ def admin_user_edit_save(ctx, uid):
         return W.user_edit_page(ctx.user, target, ctx.csrf,
                                 ("err", f"Hasło musi mieć co najmniej {MIN_PASSWORD} znaków."))
     ctx.db.execute(
-        "UPDATE users SET login = ?, display_name = ?, role = ?, active = ? WHERE id = ?",
-        (login_, nazwa, rola, aktywne, target["id"]))
+        "UPDATE users SET login = ?, display_name = ?, role = ?, active = ?, hide_karta = ? WHERE id = ?",
+        (login_, nazwa, rola, aktywne, hide_karta, target["id"]))
     if haslo:
         ctx.db.execute("UPDATE users SET password_hash = ? WHERE id = ?",
                        (hash_password(haslo), target["id"]))
@@ -799,6 +818,9 @@ def init_db():
         con.execute(
             """UPDATE users SET lp_seq = COALESCE(
                  (SELECT MAX(lp) FROM trainings t WHERE t.user_id = users.id), 0) + 1""")
+    if "hide_karta" not in cols:  # migracja starszej bazy
+        con.execute("ALTER TABLE users ADD COLUMN hide_karta INTEGER NOT NULL DEFAULT 0")
+    con.commit()
     if con.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0:
         for login_, nazwa, haslo, rola in SEED_USERS:
             con.execute(
@@ -809,10 +831,15 @@ def init_db():
     con.close()
 
 
+class Server(ThreadingHTTPServer):
+    """Serwer HTTP z kolejką wystarczającą dla równoległych zapisów."""
+    daemon_threads = True
+    request_queue_size = 128
+
+
 def main():
     init_db()
-    httpd = ThreadingHTTPServer((HOST, PORT), Handler)
-    httpd.daemon_threads = True
+    httpd = Server((HOST, PORT), Handler)
     print(f"Serwer działa: http://{HOST}:{PORT}", flush=True)
     print("Konta startowe (tworzone wyłącznie przy pustej bazie):", flush=True)
     for login_, nazwa, haslo, rola in SEED_USERS:

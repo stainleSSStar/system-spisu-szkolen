@@ -73,13 +73,17 @@ def main():
 
     def zapisz(u, i):
         c, token = clients[u]
-        start.wait()
-        st, loc, raw = c.request("POST", "/karta/dodaj",
-                                 {"csrf": token, "data": "01.02.2026",
-                                  "temat": f"Szkolenie {u} #{i}", "uwagi": "Szkolenie wewnętrzne"},
-                                 follow=False)
+        try:
+            start.wait()
+            st, loc, raw = c.request("POST", "/karta/dodaj",
+                                     {"csrf": token, "data": "01.02.2026",
+                                      "temat": f"Szkolenie {u} #{i}", "uwagi": "Wewnętrzne"},
+                                     follow=False)
+            result = (u, i, st, loc, raw)
+        except Exception as exc:
+            result = (u, i, 0, "", f"EXCEPTION: {type(exc).__name__}: {exc}")
         with lock:
-            results.append((u, i, st, loc, raw))
+            results.append(result)
 
     threads = [threading.Thread(target=zapisz, args=(u, i))
                for u in USERS for i in range(1, WRITES_PER_USER + 1)]
@@ -88,10 +92,11 @@ def main():
     for t in threads:
         t.join()
 
+    expected = len(USERS) * WRITES_PER_USER
     ok = sum(1 for r in results if r[2] == 303 and "ok=zapisano" in (r[3] or ""))
-    bledy = [r for r in results if r[2] >= 500 or "locked" in r[4].lower()]
-    print(f"Zapisy równoczesne: {len(results)} wysłanych, {ok} zakończonych powodzeniem, "
-          f"{len(bledy)} błędów serwera/bazy")
+    bledy = [r for r in results if r[2] == 0 or r[2] >= 500 or "locked" in r[4].lower()]
+    print(f"Zapisy równoczesne: {expected} oczekiwanych, {len(results)} odpowiedzi, "
+          f"{ok} zakończonych powodzeniem, {len(bledy)} błędów serwera/bazy")
 
     problemy = []
     for u in USERS:
@@ -106,7 +111,7 @@ def main():
         print(f"OK   każdy z {len(USERS)} pracowników ma {WRITES_PER_USER} rekordów "
               f"z numeracją 1..{WRITES_PER_USER} bez duplikatów")
 
-    return 0 if ok == len(results) and not bledy and not problemy else 1
+    return 0 if len(results) == expected and ok == expected and not bledy and not problemy else 1
 
 
 if __name__ == "__main__":
