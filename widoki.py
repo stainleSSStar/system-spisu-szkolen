@@ -72,8 +72,13 @@ label { display:block; font-size:13px; color:#455a64; margin-bottom:4px; }
 .user-filter-table tr.selected { background:var(--green-soft); }
 .user-filter-table label { margin:0; color:var(--ink); cursor:pointer; }
 .hint { font-size:13px; color:#546e7a; margin-top:4px; }
-.actions { white-space:nowrap; }
+.actions { width:1%; white-space:nowrap; }
 .actions .btn, .actions button { margin-right:4px; }
+.calendar-field { position:relative; }
+.calendar-field input[type="text"] { text-align:center; }
+.calendar-field input[type="date"] { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+.calendar-field:focus-within { outline:2px solid #1565c0; outline-offset:2px; border-radius:5px; }
+.doc-table th.actions-col { width:1%; }
 .login-box { max-width:380px; margin:60px auto; }
 
 /* ---------- dokument (karta / ocena) ---------- */
@@ -134,6 +139,24 @@ table.doc-table td.noborder, table.doc-table th.noborder { border:0; background:
 }
 """
 
+CALENDAR_JS = """
+<script>
+function zKalendarza(el, targetId) {
+  var display = document.getElementById(el.id + '-display');
+  var target = document.getElementById(targetId);
+  if (!el.value) {
+    if (display) display.value = '';
+    if (target) target.value = '';
+    return;
+  }
+  var c = el.value.split('-');
+  var formatted = c[2] + '.' + c[1] + '.' + c[0];
+  if (target) target.value = formatted;
+  if (display) display.value = formatted;
+}
+</script>
+"""
+
 
 # --------------------------------------------------------------------------- #
 #  układ
@@ -177,6 +200,7 @@ def layout(title, user, body, csrf="", flash=None):
 {flash_html}
 {body}
 </div>
+{CALENDAR_JS}
 </body>
 </html>"""
 
@@ -279,10 +303,18 @@ def _remarks_select(field_id, current="", form_attr="", required=True):
     return f'<select{attrs}>{"".join(options)}</select>'
 
 
+def _calendar_field(field_id, target_id, title="Wybierz datę z kalendarza"):
+    return f"""<div class="calendar-field">
+  <input type="text" id="{field_id}-display" placeholder="Kalendarz" readonly tabindex="-1" aria-hidden="true">
+  <input type="date" id="{field_id}" onchange="zKalendarza(this, '{target_id}')"
+         onclick="if(this.showPicker)this.showPicker()" title="{esc(title)}" aria-label="{esc(title)}">
+</div>"""
+
+
 def _karta_table(rows, is_admin, csrf, next_lp=None, show_actions=True):
     """Tabela karty. Gdy next_lp nie jest None — doklejany jest wiersz do wpisania."""
     input_row = ""
-    action_th = '<th class="noborder no-print"></th>' if show_actions else ""
+    action_th = '<th class="noborder no-print actions-col" aria-label="Akcje"></th>' if show_actions else ""
     if next_lp is not None:
         input_row = f"""<tr class="no-print">
   <td class="center"><input type="text" value="{next_lp}" readonly tabindex="-1"
@@ -291,7 +323,7 @@ def _karta_table(rows, is_admin, csrf, next_lp=None, show_actions=True):
     <input type="text" id="pole-daty" name="data" form="form-dodaj" placeholder="DD.MM.RRRR"
            class="input-data" autocomplete="off">
     <div style="margin-top:4px">
-      <input type="date" id="kalendarz" onchange="zKalendarza(this)" title="Wybierz datę z kalendarza">
+      {_calendar_field('kalendarz', 'pole-daty')}
     </div>
   </td>
   <td><input type="text" name="temat" form="form-dodaj" placeholder="Temat szkolenia"></td>
@@ -345,14 +377,7 @@ def karta_page(user, rows, next_lp, csrf, flash=None):
 </div>
 <div class="doc-actions no-print">
   <a class="btn secondary" href="/druk/karta">Drukuj kartę (A4)</a>
-</div>
-<script>
-function zKalendarza(el) {{
-  if (!el.value) return;
-  var c = el.value.split('-');
-  document.getElementById('pole-daty').value = c[2] + '.' + c[1] + '.' + c[0];
-}}
-</script>"""
+</div>"""
     return layout("Karta szkoleń", user, body, csrf, flash)
 
 
@@ -717,9 +742,7 @@ def trainings_page(user, rows, filters, csrf, flash=None, users=(), preselect=No
         <input type="text" id="d-data" name="data" placeholder="DD.MM.RRRR" required
                autocomplete="off">
         <div class="hint" style="margin-top:6px">
-          <input type="date" onchange="var c=this.value.split('-');
-            document.getElementById('d-data').value=c[2]+'.'+c[1]+'.'+c[0];"
-            title="Wybierz z kalendarza">
+          {_calendar_field('d-kalendarz', 'd-data', 'Wybierz z kalendarza')}
         </div>
       </div>
       <div class="field">
@@ -781,8 +804,7 @@ def training_edit_page(user, tr, csrf, flash=None, back_url="/admin/szkolenia"):
       <label for="t-data">Data szkolenia (DD.MM.RRRR)</label>
       <input type="text" id="t-data" name="data" value="{esc(tr['date'])}" required>
       <div class="hint" style="margin-top:6px">
-        <input type="date" onchange="var c=this.value.split('-');
-          document.getElementById('t-data').value=c[2]+'.'+c[1]+'.'+c[0];" title="Wybierz z kalendarza">
+        {_calendar_field('t-kalendarz', 't-data', 'Wybierz z kalendarza')}
       </div>
     </div>
     <div class="field">

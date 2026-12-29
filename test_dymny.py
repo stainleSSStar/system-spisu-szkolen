@@ -121,6 +121,10 @@ def main():
           'id="uwagi-karta"' in html
           and '<option value="Wewnętrzne">Wewnętrzne</option>' in html
           and '<option value="Zewnętrzne">Zewnętrzne</option>' in html)
+    check("karta: kalendarz ma wyśrodkowane pole wyświetlania",
+          'class="calendar-field"' in html and 'id="kalendarz-display"' in html)
+    check("karta: kolumna przycisków nie rozciąga tabeli",
+          'class="noborder no-print actions-col"' in html)
     check("karta: brak przycisków admina", "Edytuj" not in html and "Usuń" not in html)
     st, _, _ = u.request("GET", "/admin/uzytkownicy", follow=False)
     check("użytkownik nie wejdzie do panelu (403)", st == 403, st)
@@ -324,6 +328,8 @@ def main():
     st, _, html = ad.request("GET", "/admin/szkolenia")
     check("formularz dodawania szkolenia", "Dodaj szkolenie dla użytkownika" in html
           and 'name="user_id"' in html)
+    check("admin: kalendarz w dodawaniu ma wyśrodkowane pole wyświetlania",
+          'id="d-kalendarz-display"' in html)
     check("admin: dropdown rodzaju szkolenia",
           '<option value="Wewnętrzne">Wewnętrzne</option>' in html
           and '<option value="Zewnętrzne">Zewnętrzne</option>' in html)
@@ -363,6 +369,8 @@ def main():
     check("admin: link karty zachowuje filtr",
           f'/druk/karta?konto=2&amp;powrot={powrot}' in html)
     st, _, html = ad.request("GET", f"/admin/szkolenia/{first_id}/edycja?powrot={powrot}")
+    check("admin: kalendarz w edycji ma wyśrodkowane pole wyświetlania",
+          'id="t-kalendarz-display"' in html)
     check("admin: edycja pokazuje wybrany rodzaj szkolenia",
           '<option value="Wewnętrzne" selected>Wewnętrzne</option>' in html)
     check("admin: anuluj wraca do filtrowanej listy",
