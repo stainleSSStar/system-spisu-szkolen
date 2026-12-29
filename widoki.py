@@ -34,7 +34,7 @@ a { color:#1565c0; }
 .topbar .spacer { flex:1; }
 .topbar .who { font-size:14px; color:#eceff1; margin-right:8px; }
 .badge { background:#455a64; border-radius:10px; padding:2px 8px; font-size:12px; }
-.wrap { max-width:1040px; margin:22px auto; padding:0 16px 60px; }
+.wrap { max-width:1440px; margin:22px auto; padding:0 16px 60px; }
 .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:20px; margin-bottom:20px; }
 h1 { font-size:22px; margin:0 0 16px; }
 h2 { font-size:17px; margin:0 0 12px; }
@@ -44,6 +44,8 @@ th { background:#eef1f4; }
 input[type=text], input[type=password], input[type=date], select {
   padding:6px 8px; border:1px solid #9aa; border-radius:5px; font-size:14px; width:100%; background:#fff; }
 input[type=checkbox] { width:auto; }
+input[name="data"], #t-data, #d-data, .doc-table input[type="date"] { text-align:center; }
+input[name="data"]::placeholder, #t-data::placeholder, #d-data::placeholder { text-align:center; }
 input.input-data { font-size:13px; padding:6px 5px; }
 button, .btn { background:#1565c0; color:#fff; border:0; border-radius:6px; padding:8px 14px;
   font-size:14px; cursor:pointer; text-decoration:none; display:inline-block; }
@@ -61,8 +63,8 @@ button:hover, .btn:hover { filter:brightness(1.1); }
 form.inline { display:inline; }
 label { display:block; font-size:13px; color:#455a64; margin-bottom:4px; }
 .field { margin-bottom:12px; }
-.grid2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
-.user-filters { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px; }
+.grid2 { display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:12px; }
+.user-filters { display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:12px; margin-bottom:12px; }
 .user-filter-table table { margin-bottom:12px; }
 .user-filter-table th, .user-filter-table td { padding:5px 7px; font-size:13px; }
 .user-filter-table td.center { text-align:center; }
@@ -75,7 +77,7 @@ label { display:block; font-size:13px; color:#455a64; margin-bottom:4px; }
 .login-box { max-width:380px; margin:60px auto; }
 
 /* ---------- dokument (karta / ocena) ---------- */
-.doc { background:#fff; width:210mm; max-width:100%; margin:0 auto; padding:16mm 15mm;
+.doc { background:#fff; width:100%; max-width:none; margin:0 auto; padding:16mm 15mm;
   box-shadow:0 2px 14px rgba(0,0,0,.16); font-family:"Times New Roman", Times, serif; color:#000; }
 .doc h1 { text-align:center; font-size:19pt; margin:0 0 6mm; line-height:1.25; }
 .doc h1.one-line { font-size:14pt; white-space:nowrap; }
@@ -114,7 +116,7 @@ table.doc-table td.noborder, table.doc-table th.noborder { border:0; background:
   padding:0 4px; min-height:22px; }
 .dotted input { border:0; width:100%; font-family:inherit; font-size:11pt; background:transparent;
   text-align:center; padding:2px; }
-.doc-actions { max-width:210mm; margin:14px auto 0; display:flex; gap:8px; justify-content:flex-end;
+.doc-actions { width:100%; max-width:1440px; margin:14px auto 0; display:flex; gap:8px; justify-content:flex-end;
   flex-wrap:wrap; }
 
 @media print {
