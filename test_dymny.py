@@ -125,7 +125,8 @@ def main():
     check("karta: kalendarz ma wyśrodkowane pole wyświetlania",
           'class="calendar-field"' in html and 'id="kalendarz-display"' in html
           and f'placeholder="{datetime.now().strftime("%d.%m.%Y")}"' in html
-          and 'class="calendar-hit"' in html)
+          and 'class="calendar-hit"' in html and 'class="calendar-popup"' in html
+          and 'aria-haspopup="dialog"' in html and 'aria-controls="kalendarz-popup"' in html)
     check("karta: kolumna przycisków nie rozciąga tabeli",
           'class="noborder no-print actions-col"' in html)
     check("karta: brak przycisków admina", "Edytuj" not in html and "Usuń" not in html)

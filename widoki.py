@@ -4,6 +4,7 @@
 import html
 import urllib.parse
 from datetime import datetime
+from pathlib import Path
 
 esc = html.escape
 
@@ -78,9 +79,26 @@ label { display:block; font-size:13px; color:#455a64; margin-bottom:4px; }
 .actions .btn, .actions button { margin-right:4px; }
 .calendar-field { position:relative; }
 .calendar-field input[type="text"] { text-align:center; }
-.calendar-field input[type="date"] { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }
 .calendar-hit { position:absolute; inset:0; width:100%; height:100%; padding:0; border:0; background:transparent; cursor:pointer; }
 .calendar-field:focus-within { outline:2px solid #1565c0; outline-offset:2px; border-radius:5px; }
+.calendar-popup { position:fixed; z-index:1000; width:min(280px, calc(100vw - 16px)); background:#fff; color:#1a1a1a;
+  border:1px solid #9aa; border-radius:8px; box-shadow:0 8px 24px rgba(0,0,0,.18); padding:10px;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+.calendar-popup[hidden] { display:none; }
+.cal-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
+.cal-nav { width:28px; height:28px; padding:0; background:#eef1f4; color:#1a1a1a; border:1px solid #c9c9c9;
+  border-radius:5px; cursor:pointer; font-size:18px; line-height:1; }
+.cal-title { font-weight:600; font-size:14px; text-transform:capitalize; }
+.cal-weekdays, .cal-days { display:grid; grid-template-columns:repeat(7, 1fr); gap:2px; }
+.cal-weekdays div { text-align:center; font-size:11px; color:#546e7a; padding:4px 0; }
+.cal-day { height:30px; padding:0; background:#fff; color:#1a1a1a; border:1px solid transparent;
+  border-radius:5px; cursor:pointer; font-size:13px; }
+.cal-day:hover { background:#e8f5e9; }
+.cal-day.today { border-color:#2e7d32; }
+.cal-day.selected { background:#2e7d32; color:#fff; font-weight:700; }
+.cal-empty { height:30px; }
+.cal-footer { display:flex; justify-content:space-between; margin-top:8px; padding-top:8px; border-top:1px solid #ddd; }
+.cal-footer button { padding:5px 9px; font-size:12px; }
 .checkbox-line { display:flex; align-items:center; gap:8px; min-height:32px; color:var(--ink); font-size:14px; }
 .doc-table th.actions-col { width:1%; }
 .login-box { max-width:380px; margin:60px auto; }
@@ -137,6 +155,7 @@ table.doc-table td.noborder, table.doc-table th.noborder { border:0; background:
   @page { size:A4; margin:0; }
   body { background:#fff; }
   .no-print, .topbar { display:none !important; }
+  .calendar-popup { display:none !important; }
   .wrap { max-width:none; margin:0; padding:0; }
   .doc { width:auto; max-width:none; padding:12mm 15mm 12mm 12mm; box-shadow:none; }
   table.doc-table { width:100%; }
@@ -145,42 +164,7 @@ table.doc-table td.noborder, table.doc-table th.noborder { border:0; background:
 }
 """
 
-CALENDAR_JS = """
-<script>
-function otworzKalendarz(event, inputId) {
-  var input = document.getElementById(inputId);
-  if (!input) return;
-  var wrapper = input.closest('.calendar-field');
-  var rect = wrapper.getBoundingClientRect();
-  var x = event.clientX ? event.clientX - rect.left : rect.width - 1;
-  var y = event.clientY ? event.clientY - rect.top : rect.height / 2;
-  input.style.left = Math.max(0, Math.min(x, rect.width - 1)) + 'px';
-  input.style.top = Math.max(0, Math.min(y, rect.height - 1)) + 'px';
-  if (input.showPicker) {
-    try { input.showPicker(); } catch (e) { input.focus(); input.click(); }
-  } else {
-    input.focus();
-    input.click();
-  }
-}
-function zKalendarza(el, targetId) {
-  var display = document.getElementById(el.id + '-display');
-  var target = document.getElementById(targetId);
-  var button = document.querySelector('button[data-calendar="' + el.id + '"]');
-  if (!el.value) {
-    if (display) display.value = '';
-    if (target) target.value = '';
-    if (button) button.setAttribute('aria-label', button.getAttribute('data-label'));
-    return;
-  }
-  var c = el.value.split('-');
-  var formatted = c[2] + '.' + c[1] + '.' + c[0];
-  if (target) target.value = formatted;
-  if (display) display.value = formatted;
-  if (button) button.setAttribute('aria-label', 'Wybrano datę ' + formatted);
-}
-</script>
-"""
+CALENDAR_JS = "<script>\n" + Path(__file__).with_name("kalendarz.js").read_text(encoding="utf-8") + "\n</script>"
 
 
 # --------------------------------------------------------------------------- #
@@ -332,9 +316,11 @@ def _calendar_field(field_id, target_id, title="Wybierz datę z kalendarza"):
     today = datetime.now().strftime("%d.%m.%Y")
     return f"""<div class="calendar-field">
   <input type="text" id="{field_id}-display" placeholder="{today}" readonly tabindex="-1" aria-hidden="true">
-  <input type="date" id="{field_id}" class="calendar-native" onchange="zKalendarza(this, '{target_id}')" tabindex="-1" aria-hidden="true">
+  <input type="hidden" id="{field_id}" data-target="{target_id}" value="">
   <button type="button" class="calendar-hit" data-calendar="{field_id}" data-label="{esc(title)}"
-          onclick="otworzKalendarz(event, '{field_id}')" title="{esc(title)}" aria-label="{esc(title)}"></button>
+          onclick="otworzKalendarz(event, '{field_id}')" title="{esc(title)}"
+          aria-label="{esc(title)}" aria-haspopup="dialog" aria-expanded="false" aria-controls="{field_id}-popup"></button>
+  <div class="calendar-popup" id="{field_id}-popup" role="dialog" aria-label="Wybierz datę" hidden></div>
 </div>"""
 
 
