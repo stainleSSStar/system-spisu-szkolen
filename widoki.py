@@ -95,6 +95,7 @@ td.center { text-align:center; }
 td.noborder, th.noborder { border:0; background:transparent; padding-left:3mm; }
 table.doc-table td.noborder, table.doc-table th.noborder { border:0; background:transparent;
   padding-left:3mm; }
+.doc-table select { padding:0; text-indent:0; height:32px; }
 .frow { display:flex; align-items:flex-end; gap:6mm; margin-bottom:5mm; font-size:12pt; }
 .frow .lbl { min-width:36mm; }
 .frow input { flex:1; border:0; border-bottom:1px solid #000; border-radius:0; padding:2px 4px;
