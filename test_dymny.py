@@ -13,6 +13,7 @@ import os
 import re
 import sys
 import urllib.parse
+from datetime import datetime
 
 import widoki as W
 
@@ -122,7 +123,9 @@ def main():
           and '<option value="Wewnętrzne">Wewnętrzne</option>' in html
           and '<option value="Zewnętrzne">Zewnętrzne</option>' in html)
     check("karta: kalendarz ma wyśrodkowane pole wyświetlania",
-          'class="calendar-field"' in html and 'id="kalendarz-display"' in html)
+          'class="calendar-field"' in html and 'id="kalendarz-display"' in html
+          and f'placeholder="{datetime.now().strftime("%d.%m.%Y")}"' in html
+          and 'class="calendar-hit"' in html)
     check("karta: kolumna przycisków nie rozciąga tabeli",
           'class="noborder no-print actions-col"' in html)
     check("karta: brak przycisków admina", "Edytuj" not in html and "Usuń" not in html)
@@ -161,6 +164,8 @@ def main():
     tid = re.search(r'/ocena/(\d+)', row).group(1)
     st, loc, html = u.request("GET", f"/ocena/{tid}")
     check("ocena: nagłówek", "KRYTERIA OCENY SKUTECZNOŚCI SZKOLEŃ ZEWNĘTRZNYCH" in html)
+    check("ocena: data jest wyrównana do lewej",
+          '.frow input[name="data"] { text-align:left; }' in html)
     check("ocena: użytkownik wraca do karty",
           'href="/karta">Wróć do karty</a>' in html
           and 'name="powrot" value="/karta"' in html)
@@ -271,6 +276,8 @@ def main():
     st, _, html = ad.request("GET", "/admin/uzytkownicy/2/edycja")
     check("formularz edycji konta", st == 200 and "Nowe hasło" in html)
     check("admin: checkbox ukrycia karty szkoleń", 'name="hide_karta"' in html)
+    check("admin: pole ukrywania szkoleń ma osobny tytuł i układ",
+          "Ukrywanie szkoleń" in html and 'class="grid3"' in html)
     csrf = ad.csrf(html)
     st, loc, html = ad.request("POST", "/admin/uzytkownicy/2/edycja",
                                {"csrf": csrf, "login": "jan.kowalski", "nazwa": "Jan Kowalski",
