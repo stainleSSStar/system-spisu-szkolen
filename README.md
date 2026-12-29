@@ -1,6 +1,6 @@
 # System Spisu Szkoleń
 
-Prosta aplikacja do prowadzenia **kart szkoleń pracowników** i **ocen skuteczności szkoleń zewnętrznych**.
+Prosta aplikacja webowa do prowadzenia **kart szkoleń pracowników**, **ocen skuteczności szkoleń zewnętrznych** i **wydruków A4**. Ma responsywną kartę szkoleń, kalendarz otwierany w miejscu kliknięcia oraz panel administratora.
 
 Program stawia się na **jednym komputerze — serwerze**, a wszyscy pracownicy korzystają z niego przez
 zwykłą przeglądarkę internetową. U siebie nic nie instalują — wystarczy, że znają adres.
@@ -136,16 +136,20 @@ To jedyne konto, jakie jest w programie na początku — konta pracowników zak�
 
 ## Co potrafi program
 
-- **Karta szkoleń** — pracownik wpisuje datę (ręcznie albo z kalendarza), temat i wybiera rodzaj szkolenia: wewnętrzne lub zewnętrzne.
-  Numeracja Lp. nadaje się sama. Po zapisaniu wiersza nie da się go już zmienić ani usunąć.
+- **Karta szkoleń** — pracownik wpisuje datę ręcznie albo z kalendarza, temat i wybiera rodzaj szkolenia: wewnętrzne lub zewnętrzne.
+  Kalendarz otwiera się w miejscu kliknięcia, a pola dopasowują się do szerokości monitora i przeglądarki.
+  Numeracja Lp. nadaje się sama. Użytkownik nie może zmieniać ani usuwać zapisanych wierszy — może to zrobić administrator.
 - **Ocena szkolenia** — po zapisaniu wiersza pojawia się podświetlony przycisk **OCENA**.
   Wypełnia się 4 kryteria w skali 1–5, suma liczy się sama, a podpis jest opcjonalny.
 - **Wydruk A4** — kartę i ocenę można wydrukować (*Drukuj kartę (A4)* / *Drukuj ocenę (A4)*).
   Przed drukiem można edytować numer dokumentu i datę wydania wyświetlane w prawym górnym rogu.
 - **Panel administratora** — zakładanie kont, ustawianie haseł, podgląd i edycja szkoleń
   wszystkich pracowników (z filtrowaniem po loginie i nazwisku oraz wielokrotnym wyborem
-  użytkowników z tabel administratorów i zwykłych użytkowników), dodawanie szkolenia za pracownika.
-  W edycji konta można także ukryć danemu użytkownikowi panel **Karta szkoleń**.
+  użytkowników z tabel administratorów i zwykłych użytkowników), dodawanie i usuwanie szkoleń.
+  Administrator może edytować również własne konto. W edycji konta można ukryć danemu użytkownikowi
+  panel **Karta szkoleń** za pomocą pola **Ukrywanie szkoleń**.
+- **Bezpieczne zapisy równoległe** — numeracja Lp. nie duplikuje się przy jednoczesnych zapisach,
+  a system nie pozwoli zdemotować ani dezaktywować ostatniego aktywnego administratora.
 
 ## Jak zatrzymać program
 
@@ -158,7 +162,7 @@ Pełna instrukcja krok po kroku, napisana dla administratorów bez zaawansowanej
 
 **[INSTRUKCJA-AKTUALIZACJI.md](INSTRUKCJA-AKTUALIZACJI.md)**
 
-Instrukcja obejmuje m.in. kopię zapasową bazy, aktualizację kodu, wymianę pliku usługi systemd, otwarcie portu 80, ponowne uruchomienie programu i sprawdzenie poprawności działania.
+Instrukcja obejmuje kopię zapasową bazy, pobranie nowej wersji z gałęzi `main`, ponowne uruchomienie programu, sprawdzenie działania i awaryjne cofnięcie aktualizacji. Przy tej aktualizacji nie zmienia się port ani plik usługi.
 
 ---
 

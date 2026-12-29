@@ -1,4 +1,4 @@
-# Instrukcja aktualizacji serwera — System Spisu Szkoleń v1.1.0
+# Instrukcja aktualizacji serwera — System Spisu Szkoleń (main)
 
 Ta instrukcja jest przeznaczona dla administratorów, którzy aktualizują istniejący serwer z Systemem Spisu Szkoleń. Nie wymaga zaawansowanej znajomości Linuksa — wystarczy skopiować polecenia do terminala.
 
@@ -6,7 +6,11 @@ Ta instrukcja jest przeznaczona dla administratorów, którzy aktualizują istni
 
 **Zalecenie:** wykonaj aktualizację poza godzinami pracy użytkowników.
 
-> **Ważne:** w nowej wersji program domyślnie działa na porcie **80**. Adres w przeglądarce zmieni się z `http://adres-serwera:3000` na `http://adres-serwera` — bez `:3000`.
+> **Ważne:** ta instrukcja dotyczy przejścia z wersji **v1.1.0** (commit `1477a44`) lub nowszej na najnowszą wersję z gałęzi `main`. Jeśli serwer działa na starszej wersji, zatrzymaj się i poproś administratora o pomoc.
+
+> **Co się nie zmienia:** adres programu, port **80**, plik usługi systemd i miejsce przechowywania bazy danych. Nie trzeba ponownie konfigurować zapory ogniowej.
+
+> **Baza danych:** nowa wersja sama dodaje brakujące kolumny do istniejącej bazy. Mimo to przed aktualizacją trzeba zrobić kopię zapasową.
 
 ---
 
@@ -35,15 +39,19 @@ Wpisz:
 ```bash
 cd /opt/system-spisu-szkolen
 git log -1 --oneline
+git rev-parse HEAD
 ```
 
-Zapisz wynik, np.:
+Zapisz wynik obu poleceń. Drugi wynik to długi numer commit-a, który będzie potrzebny do awaryjnego cofnięcia aktualizacji.
+
+Przykład:
 
 ```text
-92d4b58 Naprawa numeracji L.P. przy rownoczesnych zapisach...
+1477a44 Dodaj port 80, filtry użytkowników i instrukcję aktualizacji serwera
+1477a4427778a9996c2d1be98716c151d36bc7c3
 ```
 
-Ten numer commit-a może być potrzebny do awaryjnego cofnięcia aktualizacji.
+Jeśli `git log` pokazuje commit starszy niż `1477a44`, nie kontynuuj — ta instrukcja jest przygotowana dla v1.1.0 lub nowszej wersji.
 
 ---
 
@@ -57,42 +65,17 @@ Podaj hasło administratora serwera, jeśli zostaniesz o nie poproszony.
 
 ---
 
-## 4. Wykonaj kopie zapasowe
+## 4. Wykonaj kopię zapasową bazy danych
 
-### 4.1. Zapisz nazwę użytkownika usługi
-
-Przed podmianą pliku usługi sprawdź, jaki użytkownik jest wpisany w `User=`:
-
-```bash
-grep '^User=' /etc/systemd/system/system-spisu-szkolen.service
-```
-
-Zapisz wynik, np.:
-
-```text
-User=admin
-```
-
-### 4.2. Zrób kopię bazy danych
+Wpisz:
 
 ```bash
 DATA=$(date +%Y%m%d-%H%M%S)
 sudo cp -a /opt/system-spisu-szkolen/karta-szkolen.db /opt/system-spisu-szkolen/karta-szkolen.db.kopia-$DATA
-```
-
-### 4.3. Zrób kopię pliku usługi
-
-```bash
-sudo cp -a /etc/systemd/system/system-spisu-szkolen.service /etc/systemd/system/system-spisu-szkolen.service.kopia-$DATA
-```
-
-### 4.4. Zapisz oznaczenie kopii
-
-```bash
 echo "Kopia zapasowa: $DATA"
 ```
 
-Zapisz wartość `$DATA`, np. `20261222-183500`. Będzie potrzebna w razie cofania aktualizacji.
+Zapisz wartość `$DATA`, np. `20261229-141500`. Będzie potrzebna tylko w razie awaryjnego przywrócenia danych.
 
 > **Nie usuwaj pliku `karta-szkolen.db`.** W nim znajdują się wszystkie konta, szkolenia i oceny.
 
@@ -112,7 +95,7 @@ Sprawdź, czy nie ma lokalnych zmian:
 git status --short
 ```
 
-Jeśli polecenie nic nie wyświetli, można kontynuować. Jeśli pokaże zmienione pliki, zatrzymaj się i skontaktuj się z administratorem — nie usuwaj tych zmian.
+Jeżeli polecenie nic nie wyświetli, można kontynuować. Jeżeli pokaże zmienione pliki, zatrzymaj się i skontaktuj się z administratorem — nie usuwaj tych zmian.
 
 Pobierz najnowszą wersję z GitHuba:
 
@@ -126,62 +109,20 @@ Sprawdź nową wersję:
 git log -1 --oneline
 ```
 
----
+Nowa wersja powinna zawierać commit aplikacji:
 
-## 6. Zaktualizuj plik usługi systemd
-
-To kroki najważniejsze: sama aktualizacja kodu nie zmieni pliku usługi w `/etc/systemd/system`.
-
-Skopiuj nowy plik usługi:
-
-```bash
-sudo cp /opt/system-spisu-szkolen/system-spisu-szkolen.service /etc/systemd/system/system-spisu-szkolen.service
+```text
+2d622c8 feat: add click-positioned custom calendar
 ```
 
-Otwórz plik do edycji:
-
-```bash
-sudo nano /etc/systemd/system/system-spisu-szkolen.service
-```
-
-W pliku znajdź linię:
-
-```ini
-User=twoja_nazwa_uzytkownika
-```
-
-Zamień `twoja_nazwa_uzytkownika` na nazwę zapisaną w kroku 4.1, np.:
-
-```ini
-User=admin
-```
-
-Sprawdź też, czy ścieżki są poprawne:
-
-```ini
-WorkingDirectory=/opt/system-spisu-szkolen
-ExecStart=/usr/bin/python3 /opt/system-spisu-szkolen/app.py
-```
-
-Zapisz plik:
-
-- naciśnij `Ctrl+O`,
-- naciśnij `Enter`,
-- wyjdź przez `Ctrl+X`.
+Może być też nowszy commit dokumentacji lub kolejne poprawki — najważniejsze, że `git pull` zakończył się bez błędu.
 
 ---
 
-## 7. Wczytaj nową usługę i uruchom program
+## 6. Uruchom program ponownie
 
 ```bash
-sudo systemctl daemon-reload
-sudo systemctl enable system-spisu-szkolen
 sudo systemctl start system-spisu-szkolen
-```
-
-Sprawdź status:
-
-```bash
 sudo systemctl status system-spisu-szkolen --no-pager
 ```
 
@@ -195,62 +136,30 @@ Aby wyjść z widoku statusu, naciśnij `q`.
 
 ---
 
-## 8. Otwórz port 80 w zaporze ogniowej
+## 7. Sprawdź program w przeglądarce
 
-Wykonaj polecenie odpowiednie dla swojego systemu.
-
-### Ubuntu / Debian
-
-```bash
-sudo ufw allow 80/tcp
-```
-
-### Fedora
-
-```bash
-sudo firewall-cmd --add-port=80/tcp --permanent
-sudo firewall-cmd --reload
-```
-
-### Arch Linux / openSUSE
-
-Otwórz ustawienia swojej zapory ogniowej i dodaj regułę zezwalającą na port **80/TCP** w sieci lokalnej.
-
----
-
-## 9. Sprawdź adres i zaloguj się
-
-Sprawdź adres IP serwera:
-
-```bash
-hostname -I
-```
-
-Otwórz w przeglądarce:
+Otwórz dotychczasowy adres:
 
 ```text
 http://adres-serwera
 ```
 
-Przykład:
-
-```text
-http://192.168.1.50
-```
-
-**Nie dodawaj `:3000`.**
+**Nie dodawaj `:3000` ani żadnego innego portu.**
 
 Zaloguj się kontem administratora i sprawdź:
 
-1. czy widzisz **Szkolenia wszystkich użytkowników**;
-2. czy na górze są dwie tabele: **Administratorzy** i **Użytkownicy**;
-3. czy możesz zaznaczyć kilka osób i kliknąć **Filtruj**;
-4. czy w Karcie Szkoleń działa lista **Wewnętrzne / Zewnętrzne**;
-5. czy w wydrukach A4 w prawym górnym rogu są edytowalne numery ZDPO.
+1. czy widzisz dotychczasowe konta, szkolenia i oceny;
+2. czy karta szkoleń dopasowuje się do szerokości okna przeglądarki;
+3. czy pole daty jest wyśrodkowane, a placeholder pokazuje dzisiejszą datę;
+4. czy kalendarz otwiera się w miejscu kliknięcia;
+5. czy lista rodzaju szkolenia pokazuje **Wewnętrzne / Zewnętrzne**;
+6. czy w edycji własnego konta możesz zmienić rolę, status i ukrycie karty;
+7. czy w edycji konta pracownika pole **Ukrywanie szkoleń** znajduje się obok statusu;
+8. czy wydruk karty i oceny nadal działa.
 
 ---
 
-## 10. Co zrobić, gdy coś nie działa?
+## 8. Co zrobić, gdy coś nie działa?
 
 ### Program nie chce się uruchomić
 
@@ -266,57 +175,39 @@ Sprawdź ostatnie komunikaty błędów:
 sudo journalctl -u system-spisu-szkolen -n 100 --no-pager
 ```
 
+Zachowaj komunikaty błędów — będą potrzebne administratorowi.
+
+### `git pull` zgłasza lokalne zmiany
+
+Nie usuwaj ich samodzielnie. Wróć do kroku 5, wykonaj:
+
+```bash
+git status --short
+```
+
+i skontaktuj się z administratorem.
+
 ### Brak dostępu z innych komputerów
 
-Sprawdź, czy port 80 jest otwarty w zaporze ogniowej. Powtórz polecenia z kroku 8.
-
-### Komunikat, że port 80 jest zajęty
-
-Sprawdź, co korzysta z portu 80:
+Ta aktualizacja nie zmienia zapory ogniowej. Jeśli wcześniej działało, sprawdź, czy serwer nie został wyłączony:
 
 ```bash
-sudo lsof -iTCP:80 -sTCP:LISTEN
-```
-
-Jeśli inny program używa portu 80, skontaktuj się z administratorem — nie zatrzymuj przypadkowo innych usług.
-
-### Komunikat o braku uprawnień do portu 80
-
-Sprawdź, czy w pliku usługi znajduje się linia:
-
-```ini
-AmbientCapabilities=CAP_NET_BIND_SERVICE
-```
-
-Jeśli jej brakuje, dodaj ją przed `ExecStart=` i ponownie wykonaj:
-
-```bash
-sudo systemctl daemon-reload
-sudo systemctl restart system-spisu-szkolen
+sudo systemctl status system-spisu-szkolen --no-pager
 ```
 
 ---
 
-## 11. Awaryjne cofnięcie aktualizacji
+## 9. Awaryjne cofnięcie aktualizacji
 
 Wykonuj tylko wtedy, gdy nowa wersja nie działa poprawnie.
 
-### 11.1. Zatrzymaj program
+### 9.1. Zatrzymaj program
 
 ```bash
 sudo systemctl stop system-spisu-szkolen
 ```
 
-### 11.2. Przywróć poprzedni plik usługi
-
-Podstaw oznaczenie kopii z kroku 4.4:
-
-```bash
-sudo cp -a /etc/systemd/system/system-spisu-szkolen.service.kopia-DATA /etc/systemd/system/system-spisu-szkolen.service
-sudo systemctl daemon-reload
-```
-
-### 11.3. Przywróć poprzedni kod programu
+### 9.2. Przywróć poprzedni kod programu
 
 Podstaw numer commit-a zapisany w kroku 2:
 
@@ -328,43 +219,53 @@ git checkout OLD-COMMIT
 Przykład:
 
 ```bash
-git checkout 92d4b58
+git checkout 1477a4427778a9996c2d1be98716c151d36bc7c3
 ```
 
 > To polecenie przełączy serwer na poprzedni kod. Nie usuwa bazy danych.
 
-### 11.4. Uruchom program
+### 9.3. Uruchom program
 
 ```bash
 sudo systemctl start system-spisu-szkolen
 sudo systemctl status system-spisu-szkolen --no-pager
 ```
 
-### 11.5. Przywrócenie najnowszej wersji po awaryjnym cofnięciu
+### 9.4. Przywrócenie najnowszej wersji po awaryjnym cofnięciu
 
-Gdy problem zostanie rozwiązony, wróć do najnowszej wersji kodu:
+Gdy problem zostanie rozwiązany, wróć do najnowszej wersji kodu:
 
 ```bash
 cd /opt/system-spisu-szkolen
 git checkout main
 git pull --ff-only origin main
-```
-
-Następnie **powtórz krok 6** — skopiuj nowy plik usługi do `/etc/systemd/system`, ustaw w nim poprawny `User=` i zapisz plik. Na koniec:
-
-```bash
-sudo systemctl daemon-reload
 sudo systemctl restart system-spisu-szkolen
 sudo systemctl status system-spisu-szkolen --no-pager
 ```
 
+### 9.5. Przywrócenie bazy z kopii zapasowej
+
+Robisz to tylko wtedy, gdy doszło do uszkodzenia danych. Nie przywracaj bazy przy zwykłym problemie z uruchomieniem programu.
+
+Podstaw oznaczenie kopii z kroku 4:
+
+```bash
+sudo systemctl stop system-spisu-szkolen
+sudo cp -a /opt/system-spisu-szkolen/karta-szkolen.db.kopia-DATA /opt/system-spisu-szkolen/karta-szkolen.db
+sudo systemctl start system-spisu-szkolen
+sudo systemctl status system-spisu-szkolen --no-pager
+```
+
+> **Uwaga:** przywrócenie kopii cofnie również wszystkie zmiany danych wykonane po jej utworzeniu.
+
 ---
 
-## 12. Najważniejsze zasady
+## 10. Najważniejsze zasady
 
 - zawsze wykonuj kopię bazy przed aktualizacją;
 - nie usuwaj `karta-szkolen.db`;
 - nie używaj `git clean` ani `git reset --hard`;
+- nie zmieniaj pliku usługi ani portu podczas tej aktualizacji;
 - po aktualizacji sprawdź, czy usługa ma status `active (running)`;
-- nowy adres to `http://adres-serwera`, bez `:3000`;
+- adres programu pozostaje bez zmian: `http://adres-serwera`;
 - jeśli coś jest niejasne, zachowaj komunikaty błędów i skontaktuj się z administratorem.
